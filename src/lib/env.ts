@@ -43,8 +43,11 @@ const envSchema = z.object({
   // Email
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().optional(),
+  SMTP_SECURE: z.string().optional(),
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
+  SMTP_FROM: z.string().email().optional(),
+  SMTP_FROM_NAME: z.string().optional(),
   EMAIL_FROM: z.string().email().optional(),
 
   // App
@@ -105,7 +108,8 @@ export const features = {
   hasAsaas: () => Boolean(env.ASAAS_API_KEY),
   hasPushNotifications: () =>
     Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY),
-  hasEmail: () => Boolean(env.SMTP_HOST && env.SMTP_USER),
+  hasEmail: () =>
+    Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS),
   hasOAuthGoogle: () =>
     Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
   hasOAuthFacebook: () =>

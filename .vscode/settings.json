@@ -14,10 +14,7 @@
     },
     "github": {
       "command": "npx",
-      "args": [
-        "-y",
-        "@modelcontextprotocol/server-github"
-      ],
+      "args": ["-y", "@modelcontextprotocol/server-github"],
       "env": {
         "GITHUB_PERSONAL_ACCESS_TOKEN": "${env:GITHUB_TOKEN}"
       }
@@ -168,5 +165,6 @@
   },
   "workbench.browser.enableChatTools": true,
   "workbench.browser.openLocalhostLinks": false,
-  "workbench.browser.dataStorage": "ephemeral"
+  "workbench.browser.dataStorage": "ephemeral",
+  "python.terminal.useEnvFile": true
 }

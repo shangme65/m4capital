@@ -102,26 +102,32 @@ M4Capital uses Nodemailer for email notifications (KYC, password reset, etc.)
    EMAIL_PASSWORD="your-16-char-app-password"
    ```
 
-### Production Email (SendGrid/AWS SES)
+### Production Email (Resend/AWS SES)
 
 For production, use a professional email service:
 
-**SendGrid**:
+**Resend**:
 
 ```env
-EMAIL_HOST="smtp.sendgrid.net"
-EMAIL_PORT="587"
-EMAIL_USER="apikey"
-EMAIL_PASSWORD="your-sendgrid-api-key"
+SMTP_HOST="smtp.resend.com"
+SMTP_PORT="587"
+SMTP_SECURE="false"
+SMTP_USER="resend"
+SMTP_PASS="your-resend-api-key"
+SMTP_FROM="noreply@m4capital.online"
+SMTP_FROM_NAME="M4 Capital"
 ```
 
 **AWS SES**:
 
 ```env
-EMAIL_HOST="email-smtp.us-east-1.amazonaws.com"
-EMAIL_PORT="587"
-EMAIL_USER="your-ses-smtp-username"
-EMAIL_PASSWORD="your-ses-smtp-password"
+SMTP_HOST="email-smtp.us-east-1.amazonaws.com"
+SMTP_PORT="587"
+SMTP_SECURE="false"
+SMTP_USER="your-ses-smtp-username"
+SMTP_PASS="your-ses-smtp-password"
+SMTP_FROM="noreply@m4capital.online"
+SMTP_FROM_NAME="M4 Capital"
 ```
 
 ### Test Email Setup

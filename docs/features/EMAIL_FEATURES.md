@@ -103,24 +103,25 @@ All emails use professional HTML templates with:
 ### Environment Variables
 
 ```env
-# Email Service
-EMAIL_FROM="M4Capital <noreply@m4capital.com>"
-EMAIL_HOST="smtp.gmail.com"
-EMAIL_PORT="587"
-EMAIL_SECURE="false"
-EMAIL_USER="your-email@gmail.com"
-EMAIL_PASSWORD="your-app-password"
+# SMTP Email Service
+SMTP_HOST="smtp.resend.com"
+SMTP_PORT="587"
+SMTP_SECURE="false"
+SMTP_USER="resend"
+SMTP_PASS="your-resend-api-key"
+SMTP_FROM="noreply@m4capital.online"
+SMTP_FROM_NAME="M4 Capital"
 ```
 
 ### Supported Providers
 
-| Provider    | Setup Guide                      |
-| ----------- | -------------------------------- |
-| Gmail       | Use App Passwords (2FA required) |
-| SendGrid    | SMTP relay with API key          |
-| AWS SES     | Verified domain required         |
-| Mailgun     | API or SMTP                      |
-| Custom SMTP | Any SMTP server                  |
+| Provider    | Setup Guide                            |
+| ----------- | -------------------------------------- |
+| Resend      | SMTP relay with API key (free tier)    |
+| Gmail       | Use App Passwords (2FA required)       |
+| AWS SES     | Verified domain required               |
+| Mailgun     | API or SMTP                            |
+| Custom SMTP | Any SMTP server                        |
 
 ---
 
@@ -132,12 +133,12 @@ EMAIL_PASSWORD="your-app-password"
 import nodemailer from "nodemailer";
 
 const transporter = nodemailer.createTransport({
-  host: process.env.EMAIL_HOST,
-  port: Number(process.env.EMAIL_PORT),
-  secure: process.env.EMAIL_SECURE === "true",
+  host: process.env.SMTP_HOST,
+  port: Number(process.env.SMTP_PORT),
+  secure: process.env.SMTP_SECURE === "true",
   auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASSWORD,
+    user: process.env.SMTP_USER,
+    pass: process.env.SMTP_PASS,
   },
 });
 
