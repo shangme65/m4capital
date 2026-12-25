@@ -6736,16 +6736,17 @@ function TradingInterface() {
                             <span className="text-white font-medium text-sm leading-tight whitespace-nowrap px-2">
                               $ {marker.amount.toLocaleString()}
                             </span>
-                            {/* Integrated directional arrow icon with visual separator */}
+                            {/* Circular directional arrow icon */}
                             <motion.div
-                              className="h-full flex items-center justify-center flex-shrink-0 px-1.5"
+                              className="flex items-center justify-center flex-shrink-0 self-center"
                               style={{
                                 backgroundColor: isGreen
                                   ? "#166534"
                                   : "#991b1b",
-                                borderLeft: `1.5px solid rgba(255,255,255,0.2)`,
-                                paddingTop: "2px",
-                                paddingBottom: "2px",
+                                width: "20px",
+                                height: "20px",
+                                margin: "2px",
+                                borderRadius: "50%",
                               }}
                               initial={{ scale: 0, rotate: -90 }}
                               animate={{ scale: 1, rotate: 0 }}
@@ -6831,7 +6832,7 @@ function TradingInterface() {
                                 damping: 20,
                               },
                             }}
-                            className="absolute z-[500] pointer-events-auto"
+                            className="absolute z-[502] pointer-events-auto"
                             style={{
                               left:
                                 finishedEndX !== null
@@ -6920,14 +6921,17 @@ function TradingInterface() {
                                     },
                                   )}
                                 </motion.span>
-                                {/* Integrated directional arrow icon with visual separator */}
+                                {/* Circular directional arrow icon */}
                                 <motion.div
-                                  className="flex items-center justify-center flex-shrink-0 px-2"
+                                  className="flex items-center justify-center flex-shrink-0 self-center"
                                   style={{
                                     backgroundColor: isSessionWin
                                       ? "#166534"
                                       : "#991b1b",
-                                    borderLeft: `1.5px solid ${isSessionWin ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.2)"}`,
+                                    width: "24px",
+                                    height: "24px",
+                                    margin: "2px",
+                                    borderRadius: "50%",
                                   }}
                                   initial={{ scale: 0, rotate: -180 }}
                                   animate={{ scale: 1, rotate: 0 }}
