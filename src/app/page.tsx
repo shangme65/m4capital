@@ -33,6 +33,7 @@ import React from "react";
 import MobileHeroInfoButton from "@/components/client/MobileHeroInfoButton";
 import { useTranslation } from "@/lib/translations";
 import { useLanguage } from "@/contexts/LanguageContext";
+import AIChatbot from "@/components/client/AIChatbot";
 
 // Force dynamic rendering for this page
 export const dynamic = "force-dynamic";
@@ -655,6 +656,7 @@ export default function Home() {
         <HowItWorks />
         <FAQ />
         <CallToAction />
+        <AIChatbot />
       </main>
     </CryptoMarketProvider>
   );

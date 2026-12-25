@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { MessageCircle, X, Send, Loader2, Sparkles } from "lucide-react";
+import { MessageCircle, X, Send, Loader2 } from "lucide-react";
 
 interface ChatMessage {
   role: "user" | "assistant";
@@ -111,7 +111,6 @@ export default function AIChatbot() {
         className="fixed bottom-6 right-6 z-50 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white rounded-full p-4 shadow-lg transition-all duration-300 hover:scale-110 flex items-center gap-2"
         aria-label="Open AI Chatbot"
       >
-        <Sparkles className="w-6 h-6" />
         <MessageCircle className="w-6 h-6" />
       </button>
     );
@@ -122,7 +121,6 @@ export default function AIChatbot() {
       {/* Header */}
       <div className="bg-gradient-to-r from-blue-600 to-purple-600 p-4 rounded-t-lg flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Sparkles className="w-5 h-5 text-white" />
           <h3 className="text-white font-semibold">M4Capital AI Assistant</h3>
         </div>
         <button

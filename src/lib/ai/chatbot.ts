@@ -3,6 +3,8 @@
  * Provides intelligent support, FAQ, and trading guidance
  */
 
+import OpenAI from "openai";
+
 interface ChatMessage {
   role: "user" | "assistant" | "system";
   content: string;
@@ -20,28 +22,56 @@ interface ChatResponse {
  */
 export async function getChatbotResponse(
   userMessage: string,
-  conversationHistory: ChatMessage[] = []
+  conversationHistory: ChatMessage[] = [],
 ): Promise<ChatResponse> {
-  try {
-    const HF_API_KEY = process.env.HUGGINGFACE_API_KEY;
+  const openAIKey = process.env.OPENAI_API_KEY;
 
-    if (!HF_API_KEY) {
+  if (openAIKey) {
+    try {
+      const openai = new OpenAI({ apiKey: openAIKey });
+      const recentHistory = conversationHistory
+        .slice(-6)
+        .map(({ role, content }) => ({ role, content }));
+
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          { role: "system", content: getSystemPrompt() },
+          ...recentHistory,
+          { role: "user", content: userMessage },
+        ],
+        max_tokens: 300,
+        temperature: 0.7,
+      });
+
+      const aiMessage = completion.choices[0]?.message?.content?.trim();
+      if (aiMessage) {
+        return {
+          message: aiMessage,
+          confidence: 0.9,
+          suggestions: extractSuggestions(userMessage),
+        };
+      }
+    } catch (error) {
+      console.error("❌ OpenAI chatbot error:", error);
+    }
+  }
+
+  try {
+    const hfApiKey = process.env.HUGGINGFACE_API_KEY;
+    if (!hfApiKey) {
       return getFallbackResponse(userMessage);
     }
 
-    // Build conversation context
     const context = buildConversationContext(conversationHistory);
-    const systemPrompt = getSystemPrompt();
+    const fullPrompt = `${getSystemPrompt()}\n\n${context}\n\nUser: ${userMessage}\n\nAssistant:`;
 
-    const fullPrompt = `${systemPrompt}\n\n${context}\n\nUser: ${userMessage}\n\nAssistant:`;
-
-    // Use Mixtral for conversational AI
     const response = await fetch(
       "https://api-inference.huggingface.co/models/mistralai/Mixtral-8x7B-Instruct-v0.1",
       {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${HF_API_KEY}`,
+          Authorization: `Bearer ${hfApiKey}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
@@ -53,7 +83,7 @@ export async function getChatbotResponse(
             return_full_text: false,
           },
         }),
-      }
+      },
     );
 
     if (!response.ok) {
@@ -61,22 +91,20 @@ export async function getChatbotResponse(
     }
 
     const result = await response.json();
-    const aiMessage = result[0]?.generated_text || "";
+    const aiMessage = result[0]?.generated_text?.trim();
 
-    // Extract suggestions from response
-    const suggestions = extractSuggestions(userMessage);
-
-    return {
-      message:
-        aiMessage.trim() ||
-        "I'm here to help! Could you rephrase your question?",
-      confidence: 0.85,
-      suggestions,
-    };
+    if (aiMessage) {
+      return {
+        message: aiMessage,
+        confidence: 0.85,
+        suggestions: extractSuggestions(userMessage),
+      };
+    }
   } catch (error) {
-    console.error("❌ Chatbot error:", error);
-    return getFallbackResponse(userMessage);
+    console.error("❌ Hugging Face chatbot error:", error);
   }
+
+  return getFallbackResponse(userMessage);
 }
 
 /**
@@ -115,7 +143,7 @@ function buildConversationContext(history: ChatMessage[]): string {
   const recentHistory = history.slice(-6); // Last 3 exchanges
   return recentHistory
     .map(
-      (msg) => `${msg.role === "user" ? "User" : "Assistant"}: ${msg.content}`
+      (msg) => `${msg.role === "user" ? "User" : "Assistant"}: ${msg.content}`,
     )
     .join("\n");
 }

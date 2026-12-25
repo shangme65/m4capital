@@ -1021,7 +1021,7 @@ export default function RealTimeTradingChart({
                 <div
                   style={{
                     position: "absolute",
-                    top: 0,
+                    top: "8px",
                     bottom: "32px",
                     left: "50%",
                     transform: "translateX(-50%)",
@@ -1033,29 +1033,32 @@ export default function RealTimeTradingChart({
                 />
 
                 {/* PURCHASE + countdown label at top */}
-                <div
-                  className="absolute top-1 left-1/2 -translate-x-1/2 flex flex-col items-center gap-0"
-                  style={{ color: "rgba(255, 255, 255, 0.45)" }}
-                >
-                  <span className="text-[7px] tracking-wider whitespace-nowrap uppercase leading-tight">
-                    Purchase
-                  </span>
-                  <span
-                    className="text-[10px] font-bold font-mono leading-none"
-                    style={{ color: "rgba(255,255,255,0.65)" }}
+                {!hasActiveTrades && (
+                  <div
+                    className="absolute top-3 left-1/2 -translate-x-1/2 flex flex-col items-center gap-0"
+                    style={{ color: "rgba(255, 255, 255, 0.45)" }}
                   >
-                    {String(
-                      Math.floor((expirationCountdown || 0) / 60),
-                    ).padStart(2, "0")}
-                    :{String((expirationCountdown || 0) % 60).padStart(2, "0")}
-                  </span>
-                </div>
+                    <span className="text-[9px] tracking-wider whitespace-nowrap uppercase leading-tight">
+                      Purchase
+                    </span>
+                    <span
+                      className="text-[12px] font-bold font-mono leading-none"
+                      style={{ color: "rgba(255,255,255,0.65)" }}
+                    >
+                      {String(
+                        Math.floor((expirationCountdown || 0) / 60),
+                      ).padStart(2, "0")}
+                      :
+                      {String((expirationCountdown || 0) % 60).padStart(2, "0")}
+                    </span>
+                  </div>
+                )}
 
                 {/* Time label at bottom — sits in the x-axis area, always shows live current time */}
                 <div
                   className="absolute left-1/2 -translate-x-1/2 flex items-center justify-center"
                   style={{
-                    bottom: "4px",
+                    bottom: "12px",
                     color: "rgba(255, 255, 255, 0.55)",
                   }}
                 >
@@ -1083,7 +1086,7 @@ export default function RealTimeTradingChart({
                 <div
                   style={{
                     position: "absolute",
-                    top: 0,
+                    top: "8px",
                     bottom: "32px",
                     left: "50%",
                     transform: "translateX(-50%)",
@@ -1095,7 +1098,7 @@ export default function RealTimeTradingChart({
                 {/* Expiration time label in x-axis area */}
                 <div
                   className="absolute left-1/2 -translate-x-1/2 flex items-center justify-center"
-                  style={{ bottom: "4px" }}
+                  style={{ bottom: "12px" }}
                 >
                   <span
                     className="text-[9px] font-mono whitespace-nowrap tabular-nums px-1 rounded"
