@@ -58,21 +58,18 @@ export default function SignalStrength({ className = "" }: SignalStrengthProps) 
       secondary: "#059669",
       glow: "rgba(16, 185, 129, 0.5)",
       text: "Strong",
-      gradient: "from-emerald-400 via-green-500 to-emerald-600",
     };
     if (strength >= 50) return {
       primary: "#f59e0b",
       secondary: "#d97706",
       glow: "rgba(245, 158, 11, 0.5)",
       text: "Moderate",
-      gradient: "from-amber-400 via-yellow-500 to-orange-500",
     };
     return {
       primary: "#ef4444",
       secondary: "#dc2626",
       glow: "rgba(239, 68, 68, 0.5)",
       text: "Weak",
-      gradient: "from-red-400 via-red-500 to-rose-600",
     };
   };
 
@@ -283,23 +280,6 @@ export default function SignalStrength({ className = "" }: SignalStrengthProps) 
                   />
                 ))}
               </div>
-
-              {/* Progress bar */}
-              <div className="relative h-1 rounded-full overflow-hidden"
-                style={{
-                  background: isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.1)",
-                }}
-              >
-                <div
-                  className={`h-full rounded-full bg-gradient-to-r ${colors.gradient} transition-all duration-700 ease-out relative overflow-hidden`}
-                  style={{ width: `${strength}%` }}
-                >
-                  <div
-                    className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent"
-                    style={{ animation: "shimmer 2s infinite" }}
-                  />
-                </div>
-              </div>
             </div>
           </div>
         </div>
@@ -320,10 +300,6 @@ export default function SignalStrength({ className = "" }: SignalStrengthProps) 
       </div>
 
       <style jsx>{`
-        @keyframes shimmer {
-          0% { transform: translateX(-100%); }
-          100% { transform: translateX(100%); }
-        }
         @keyframes floatParticle {
           0%, 100% { transform: translateY(100px); opacity: 0; }
           50% { transform: translateY(-20px); opacity: 0.5; }
