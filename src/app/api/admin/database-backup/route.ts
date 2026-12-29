@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { requireAdmin } from "@/lib/middleware/auth";
 import { exec } from "child_process";
 import { promisify } from "util";
 
@@ -8,11 +7,8 @@ const execPromise = promisify(exec);
 
 export async function POST() {
   try {
-    const session = await getServerSession(authOptions);
-
-    if (!session?.user || session.user.role !== "ADMIN") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const { error } = await requireAdmin();
+    if (error) return error;
 
     const databaseUrl = process.env.DATABASE_URL;
     if (!databaseUrl) {

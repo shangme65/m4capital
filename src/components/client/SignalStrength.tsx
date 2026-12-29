@@ -17,7 +17,7 @@ export default function SignalStrength({ className = "" }: SignalStrengthProps) 
   useEffect(() => {
     const fetchSignalStrength = async () => {
       try {
-        const response = await fetch("/api/admin/signal-strength");
+        const response = await fetch("/api/signal-strength");
         if (response.ok) {
           const data = await response.json();
           setStrength(data.signalStrength);

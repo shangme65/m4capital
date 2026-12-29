@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "../../../../lib/prisma";
-import { getServerSession } from "next-auth";
-import { authOptions } from "../../../../lib/auth";
+import { requireAdmin } from "@/lib/middleware/auth";
 
 /**
  * DELETE ALL USERS API (POST)
@@ -10,15 +9,8 @@ import { authOptions } from "../../../../lib/auth";
  */
 export async function POST(req: Request) {
   try {
-    const session = await getServerSession(authOptions);
-
-    // Check if user is authenticated and is an admin
-    if (!session || session.user.role !== "ADMIN") {
-      return NextResponse.json(
-        { success: false, error: "Unauthorized - Admin access required" },
-        { status: 403 }
-      );
-    }
+    const { error, session } = await requireAdmin();
+    if (error) return error;
 
     // Order matters for FK constraints. Remove dependent records first.
     const deposits = await prisma.deposit.deleteMany();

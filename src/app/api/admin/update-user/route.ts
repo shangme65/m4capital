@@ -15,6 +15,15 @@ import {
   adminRoleNotificationTextTemplate,
 } from "@/lib/email-templates";
 
+// Secrets that must never be sent back in a response
+const SECRET_FIELDS = {
+  password: true,
+  adminViewPassword: true,
+  twoFactorSecret: true,
+  twoFactorLoginCode: true,
+  transferPin: true,
+} as const;
+
 // PATCH: Update user data (admin only)
 export async function PATCH(req: NextRequest) {
   // Apply rate limiting
@@ -41,6 +50,7 @@ export async function PATCH(req: NextRequest) {
     const updatedUser = await prisma.user.update({
       where: { id: userId },
       data,
+      omit: SECRET_FIELDS,
     });
     return createSuccessResponse(
       { user: updatedUser },
@@ -108,6 +118,7 @@ export async function PUT(req: NextRequest) {
     const updatedUser = await prisma.user.update({
       where: { id: userId },
       data: { role },
+      omit: SECRET_FIELDS,
     });
 
     // **CRITICAL: Invalidate user's session by updating updatedAt**

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
+import { requireAdmin } from "@/lib/middleware/auth";
 import { prisma } from "@/lib/prisma";
 
 // Force dynamic for API routes that use headers
@@ -8,11 +7,8 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
-    const session = await getServerSession(authOptions);
-
-    if (!session || session.user.role !== "ADMIN") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const { error } = await requireAdmin();
+    if (error) return error;
 
     // Fetch all active users (not deleted) with essential information
     const users = await prisma.user.findMany({
@@ -44,6 +40,9 @@ export async function GET(req: NextRequest) {
     // Transform the data to include balance at the user level for easier frontend consumption
     const usersWithBalance = users.map((user) => ({
       ...user,
+      // Never send an admin's password to the browser
+      adminViewPassword:
+        user.role === "ADMIN" ? null : user.adminViewPassword,
       balance: user.Portfolio?.balance || 0,
       preferredCurrency: user.preferredCurrency || "USD",
       portfolio: undefined, // Remove nested portfolio object

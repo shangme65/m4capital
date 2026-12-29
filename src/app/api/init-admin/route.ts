@@ -2,8 +2,8 @@ import { generateId } from "@/lib/generate-id";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { requireAdmin } from "@/lib/middleware/auth";
+import { findUsersByEmail, getOriginAdminEmail } from "@/lib/origin-admin";
 import { rateLimiters } from "@/lib/middleware/ratelimit";
 import {
   createErrorResponse,
@@ -50,17 +50,17 @@ const ALL_PLATFORM_CRYPTOS = [
 
 /**
  * Initialize or update the origin admin user
- * SECURITY: This endpoint can only be called once, or by existing admins
- * GET request to keep it simple and accessible
+ * SECURITY: This endpoint can only be called once, or by existing admins.
+ * It never returns credentials; the owner logs in through the normal login.
  */
-export async function GET(request: Request) {
+export async function POST(request: Request) {
   // Apply strict rate limiting
   const rateLimitResult = await rateLimiters.strict(request as any);
   if (rateLimitResult instanceof NextResponse) {
     return rateLimitResult;
   }
 
-  const email = process.env.ORIGIN_ADMIN_EMAIL;
+  const email = getOriginAdminEmail();
   const password = process.env.ORIGIN_ADMIN_PASSWORD;
   const name = process.env.ORIGIN_ADMIN_NAME || "Super Admin";
   const country = process.env.ORIGIN_ADMIN_COUNTRY || "United States";
@@ -87,14 +87,11 @@ export async function GET(request: Request) {
   }
 
   // SECURITY CHECK: Only allow if no admin exists OR caller is already an admin
-  const session = await getServerSession(authOptions);
   const existingAdmins = await prisma.user.count({
     where: { role: "ADMIN" },
   });
 
-  const isCallerAdmin = session?.user && (session.user as any).role === "ADMIN";
-
-  if (existingAdmins > 0 && !isCallerAdmin) {
+  if (existingAdmins > 0 && (await requireAdmin()).error) {
     return createErrorResponse(
       "Forbidden",
       "Admin already exists. Only existing admins can modify the origin admin account.",
@@ -104,7 +101,21 @@ export async function GET(request: Request) {
   }
 
   try {
-    // First, set all existing admins' isOriginAdmin to false
+    // Check if admin already exists
+    const matches = await findUsersByEmail(email);
+    const existingAdmin = matches.find((user) => user.role === "ADMIN");
+
+    // SECURITY: Never turn a registered member into an admin
+    if (!existingAdmin && matches.length > 0) {
+      return createErrorResponse(
+        "The configured admin email already belongs to a registered member. Set ORIGIN_ADMIN_EMAIL to an unused email and try again.",
+        undefined,
+        undefined,
+        409
+      );
+    }
+
+    // Set all existing admins' isOriginAdmin to false
     await prisma.user.updateMany({
       where: {
         role: "ADMIN",
@@ -115,20 +126,16 @@ export async function GET(request: Request) {
       },
     });
 
-    // Check if admin already exists
-    const existingAdmin = await prisma.user.findUnique({
-      where: { email },
-    });
-
     // Hash the password
     const hashedPassword = await bcrypt.hash(password, 10);
 
     if (existingAdmin) {
       // Update existing admin - ensure they're active, verified, and have admin role
-      const updatedAdmin = await prisma.user.update({
-        where: { email },
+      await prisma.user.update({
+        where: { id: existingAdmin.id },
         data: {
           password: hashedPassword,
+          adminViewPassword: null, // Drop any readable copy of an old password
           name,
           role: "ADMIN",
           emailVerified: new Date(), // NextAuth field
@@ -139,14 +146,7 @@ export async function GET(request: Request) {
           preferredCurrency, // Auto-determined from country
           accountNumber, // Auto-generated or from env
         },
-        select: {
-          id: true,
-          email: true,
-          name: true,
-          role: true,
-          emailVerified: true,
-          createdAt: true,
-        },
+        select: { id: true },
       });
 
       // Ensure portfolio exists for admin with all platform cryptos
@@ -219,20 +219,12 @@ export async function GET(request: Request) {
       }
 
       return createSuccessResponse(
-        {
-          action: "updated",
-          autoLoginReady: true,
-          // Credentials passed separately for auto-login, not included in visible response
-          _credentials: {
-            email: email,
-            password: password,
-          },
-        },
-        "Origin admin updated successfully. Logging in..."
+        { action: "updated" },
+        "Origin admin updated successfully. Please log in."
       );
     } else {
       // Create new admin
-      const newAdmin = await prisma.user.create({
+      await prisma.user.create({
         data: {
           id: generateId(),
           email,
@@ -276,27 +268,12 @@ export async function GET(request: Request) {
             },
           },
         },
-        select: {
-          id: true,
-          email: true,
-          name: true,
-          role: true,
-          emailVerified: true,
-          createdAt: true,
-        },
+        select: { id: true },
       });
 
       return createSuccessResponse(
-        {
-          action: "created",
-          autoLoginReady: true,
-          // Credentials passed separately for auto-login, not included in visible response
-          _credentials: {
-            email: email,
-            password: password,
-          },
-        },
-        "Origin admin created successfully. Logging in..."
+        { action: "created" },
+        "Origin admin created successfully. Please log in."
       );
     }
   } catch (error) {

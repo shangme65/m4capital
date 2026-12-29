@@ -1,14 +1,22 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/middleware/auth";
+import {
+  findUsersByEmail,
+  getOriginAdminEmail,
+} from "@/lib/origin-admin";
 
 /**
  * Remove the origin admin account
  * This helps clean up the origin admin if needed
- * Does not require authentication - can be used for setup/cleanup
+ * Requires a logged-in admin
  */
 export async function POST() {
   try {
-    const originAdminEmail = process.env.ORIGIN_ADMIN_EMAIL;
+    const { error } = await requireAdmin();
+    if (error) return error;
+
+    const originAdminEmail = getOriginAdminEmail();
 
     if (!originAdminEmail) {
       return NextResponse.json(
@@ -21,17 +29,9 @@ export async function POST() {
     }
 
     // Find the origin admin
-    const adminToRemove = await prisma.user.findUnique({
-      where: {
-        email: originAdminEmail,
-      },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        role: true,
-      },
-    });
+    const matches = await findUsersByEmail(originAdminEmail);
+    const adminToRemove =
+      matches.find((user) => user.role === "ADMIN") ?? matches[0];
 
     if (!adminToRemove) {
       return NextResponse.json({
@@ -80,9 +80,7 @@ export async function POST() {
 
     // 5. Finally delete the user
     await prisma.user.delete({
-      where: {
-        email: originAdminEmail,
-      },
+      where: { id: adminToRemove.id },
     });
 
     return NextResponse.json({

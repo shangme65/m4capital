@@ -476,18 +476,15 @@ Response:
 ### Initialize Admin User
 
 ```http
-GET /api/init-admin
-No Authorization Required (Uses env vars)
+POST /api/init-admin
+No Authorization Required until an admin exists, then ADMIN only
+Never returns credentials. Returns 409 if the email belongs to a member.
 
 Response:
 {
   "success": true,
-  "message": "Origin admin created/updated",
-  "admin": {
-    "id": "admin_id",
-    "email": "admin@yourdomain.com", // From ORIGIN_ADMIN_EMAIL env var
-    "role": "ADMIN"
-  }
+  "message": "Origin admin created successfully. Please log in.",
+  "data": { "action": "created" } // or "updated"
 }
 ```
 

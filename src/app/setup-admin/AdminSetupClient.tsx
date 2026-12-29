@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { signIn, signOut } from "next-auth/react";
+import { signOut } from "next-auth/react";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useToast } from "@/contexts/ToastContext";
 import ConfirmDialog from "@/components/client/ConfirmDialog";
@@ -117,69 +117,20 @@ export default function AdminSetupClient({
     setActiveStep(1);
 
     try {
-      const response = await fetch("/api/init-admin");
+      const response = await fetch("/api/init-admin", { method: "POST" });
       const data = await response.json();
 
       if (data.success) {
-        // Don't store the full result (contains credentials)
-        // Just store a sanitized version for display
         setResult({ success: true, message: data.message });
         showSuccess(data.message || "Admin initialized successfully!");
 
-        // Auto-login after successful initialization
-        const credentials = data.data?._credentials;
-        console.log("🔍 Auto-login check:", {
-          action: data.data?.action,
-          hasCredentials: !!credentials,
-          email: credentials?.email,
-        });
-
-        if (
-          (data.data?.action === "created" ||
-            data.data?.action === "updated") &&
-          credentials
-        ) {
-          showSuccess("Admin initialized! Logging in...");
-
-          console.log("🔐 Attempting auto-login with:", credentials.email);
-
-          try {
-            // Use redirect: false to check if login succeeded
-            const signInResult = await signIn("credentials", {
-              email: credentials.email,
-              password: credentials.password,
-              redirect: false,
-            });
-
-            console.log("🔐 SignIn result:", signInResult);
-
-            if (signInResult?.ok && !signInResult.error) {
-              // Login succeeded - force a hard redirect with page reload
-              showSuccess("Login successful! Redirecting to dashboard...");
-              // Use a small delay to ensure the session cookie is set
-              await new Promise((resolve) => setTimeout(resolve, 500));
-              window.location.href = "/dashboard";
-              return; // Exit the function
-            } else {
-              // Login failed - show manual login option
-              console.error("Auto-login failed:", signInResult?.error);
-              showError(
-                "Auto-login failed. Please login manually with your admin credentials.",
-              );
-              setTimeout(() => {
-                window.location.href = "/?auth=login";
-              }, 2500);
-            }
-          } catch (signInError) {
-            console.error("SignIn error:", signInError);
-            showError(
-              "Auto-login failed. Please login manually with your admin credentials.",
-            );
-            setTimeout(() => {
-              window.location.href = "/?auth=login";
-            }, 2500);
-          }
+        // End any current session, then send the owner to the normal login
+        if (isAuthenticated) {
+          await signOut({ redirect: false });
         }
+        setTimeout(() => {
+          window.location.href = "/?auth=login";
+        }, 1500);
       } else {
         setError(data.error || "Failed to initialize admin");
         showError(data.error || "Failed to initialize admin");
@@ -458,23 +409,25 @@ export default function AdminSetupClient({
                   )}
                 </button>
 
-                <button
-                  onClick={() => setShowConfirmDialog(true)}
-                  disabled={removeLoading}
-                  className="w-full bg-gradient-to-r from-red-500/80 to-orange-600/80 hover:from-red-600 hover:to-orange-700 disabled:from-gray-600 disabled:to-gray-700 text-white px-5 py-3 rounded-xl font-semibold transition-all duration-300 shadow-lg hover:shadow-red-500/50 flex items-center justify-center gap-2 group text-sm"
-                >
-                  {removeLoading ? (
-                    <>
-                      <RefreshCw className="w-4 h-4 animate-spin" />
-                      <span>Processing...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Trash2 className="w-4 h-4 group-hover:rotate-12 transition-transform" />
-                      <span>Remove Origin Admin</span>
-                    </>
-                  )}
-                </button>
+                {isAdmin && (
+                  <button
+                    onClick={() => setShowConfirmDialog(true)}
+                    disabled={removeLoading}
+                    className="w-full bg-gradient-to-r from-red-500/80 to-orange-600/80 hover:from-red-600 hover:to-orange-700 disabled:from-gray-600 disabled:to-gray-700 text-white px-5 py-3 rounded-xl font-semibold transition-all duration-300 shadow-lg hover:shadow-red-500/50 flex items-center justify-center gap-2 group text-sm"
+                  >
+                    {removeLoading ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                        <span>Processing...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Trash2 className="w-4 h-4 group-hover:rotate-12 transition-transform" />
+                        <span>Remove Origin Admin</span>
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
             </div>
           </div>

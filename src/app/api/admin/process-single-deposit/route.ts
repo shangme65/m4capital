@@ -2,6 +2,7 @@ import { generateId } from "@/lib/generate-id";
 import { getCurrencySymbol } from "@/lib/currencies";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/middleware/auth";
 import { sendEmail } from "@/lib/email";
 import { depositConfirmedTemplate } from "@/lib/email-templates";
 
@@ -12,6 +13,9 @@ import { depositConfirmedTemplate } from "@/lib/email-templates";
  */
 export async function POST(req: NextRequest) {
   try {
+    const { error } = await requireAdmin();
+    if (error) return error;
+
     const { depositId } = await req.json();
 
     if (!depositId) {
@@ -127,7 +131,11 @@ export async function POST(req: NextRequest) {
             }/api/admin/process-single-deposit`,
             {
               method: "POST",
-              headers: { "Content-Type": "application/json" },
+              headers: {
+                "Content-Type": "application/json",
+                // This route is admin only, so pass on the caller's login
+                cookie: req.headers.get("cookie") ?? "",
+              },
               body: JSON.stringify({ depositId }),
             }
           ).catch((err) =>

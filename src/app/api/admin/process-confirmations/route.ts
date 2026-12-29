@@ -2,6 +2,7 @@ import { generateId } from "@/lib/generate-id";
 import { getCurrencySymbol } from "@/lib/currencies";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/middleware/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,9 @@ export const dynamic = "force-dynamic";
  */
 export async function POST(req: NextRequest) {
   try {
+    const { error } = await requireAdmin();
+    if (error) return error;
+
     // Get all pending deposits with confirmations < 6
     const pendingDeposits = await prisma.deposit.findMany({
       where: {

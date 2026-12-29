@@ -63,7 +63,8 @@ npx prisma migrate dev
 npm run seed
 
 # Initialize admin user
-curl http://localhost:3000/api/init-admin
+curl -X POST http://localhost:3000/api/init-admin
+# Then log in normally with ORIGIN_ADMIN_EMAIL and ORIGIN_ADMIN_PASSWORD
 ```
 
 ### Run Development Server
