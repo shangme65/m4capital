@@ -214,7 +214,8 @@ Accept crypto payments for deposits.
 ### Test Payment
 
 ```bash
-curl -X POST http://localhost:3000/api/payment/test-nowpayments
+# Admins only: log in as an admin, then open this address in the same browser
+http://localhost:3000/api/payment/test-nowpayments
 ```
 
 ### Webhook Setup

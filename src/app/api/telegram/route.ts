@@ -2,6 +2,10 @@ import { generateId } from "@/lib/generate-id";
 import { getCurrencySymbol } from "@/lib/currencies";
 import { NextRequest, NextResponse } from "next/server";
 import OpenAI from "openai";
+import {
+  requireTelegramSecret,
+  TELEGRAM_SECRET_HEADER,
+} from "@/lib/middleware/telegram";
 
 // Initialize OpenAI
 const openai = new OpenAI({
@@ -325,14 +329,14 @@ async function sendInlineKeyboard(
 
 export async function POST(req: NextRequest) {
   try {
-    // Verify secret token if configured
-    const secretToken = req.headers.get("x-telegram-bot-api-secret-token");
-    const expectedSecret = process.env.TELEGRAM_SECRET_TOKEN;
+    const denied = requireTelegramSecret(req);
+    if (denied) return denied;
 
-    if (expectedSecret && secretToken !== expectedSecret) {
-      console.error("Invalid secret token");
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    // Passed on to the command routes, which require the same secret
+    const commandHeaders = {
+      "Content-Type": "application/json",
+      [TELEGRAM_SECRET_HEADER]: process.env.TELEGRAM_SECRET_TOKEN!,
+    };
 
     const body = await req.json();
     console.log("Webhook received:", JSON.stringify(body));
@@ -616,7 +620,7 @@ export async function POST(req: NextRequest) {
     if (text === "/balance") {
       await fetch(`${process.env.NEXTAUTH_URL}/api/telegram/commands/balance`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: commandHeaders,
         body: JSON.stringify({ telegramId: userId, chatId }),
       });
       return NextResponse.json({ ok: true });
@@ -628,7 +632,7 @@ export async function POST(req: NextRequest) {
         `${process.env.NEXTAUTH_URL}/api/telegram/commands/portfolio`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: commandHeaders,
           body: JSON.stringify({ telegramId: userId, chatId }),
         }
       );
@@ -639,7 +643,7 @@ export async function POST(req: NextRequest) {
     if (text.startsWith("/send")) {
       await fetch(`${process.env.NEXTAUTH_URL}/api/telegram/commands/send`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: commandHeaders,
         body: JSON.stringify({ telegramId: userId, chatId, command: text }),
       });
       return NextResponse.json({ ok: true });
@@ -649,7 +653,7 @@ export async function POST(req: NextRequest) {
     if (text.startsWith("/buy")) {
       await fetch(`${process.env.NEXTAUTH_URL}/api/telegram/commands/buy`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: commandHeaders,
         body: JSON.stringify({ telegramId: userId, chatId, command: text }),
       });
       return NextResponse.json({ ok: true });
@@ -659,7 +663,7 @@ export async function POST(req: NextRequest) {
     if (text.startsWith("/deposit")) {
       await fetch(`${process.env.NEXTAUTH_URL}/api/telegram/commands/deposit`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: commandHeaders,
         body: JSON.stringify({ telegramId: userId, chatId, command: text }),
       });
       return NextResponse.json({ ok: true });
@@ -669,7 +673,7 @@ export async function POST(req: NextRequest) {
     if (text.startsWith("/sell")) {
       await fetch(`${process.env.NEXTAUTH_URL}/api/telegram/commands/sell`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: commandHeaders,
         body: JSON.stringify({ telegramId: userId, chatId, command: text }),
       });
       return NextResponse.json({ ok: true });

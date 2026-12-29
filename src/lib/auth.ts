@@ -73,8 +73,6 @@ export const authOptions: AuthOptions = {
         email: { label: "Email", type: "text" },
         password: { label: "Password", type: "password" },
         twoFactorCode: { label: "2FA Code", type: "text" },
-        twoFactorMethod: { label: "2FA Method", type: "text" },
-        twoFactorVerified: { label: "2FA Verified", type: "text" },
       },
       async authorize(credentials, req) {
         if (!credentials?.email || !credentials?.password) {
@@ -135,58 +133,56 @@ export const authOptions: AuthOptions = {
         if (user.twoFactorEnabled) {
           const twoFactorCode = credentials.twoFactorCode;
           const twoFactorMethod = user.twoFactorMethod;
-          const twoFactorVerified = credentials.twoFactorVerified === "true";
 
           // If no 2FA code provided, signal that 2FA is required
           if (!twoFactorCode) {
             throw new Error(`2FA_REQUIRED:${twoFactorMethod}`);
           }
 
-          // If already verified via API, skip verification here
-          if (twoFactorVerified) {
-            // Already verified, just proceed
-          } else {
-            // Verify the 2FA code
+          // Always verified here: nothing the client sends can vouch for it
+          if (twoFactorMethod === "APP" && user.twoFactorSecret) {
+            // Verify TOTP code from authenticator app
             const speakeasy = require("speakeasy");
+            const isValid = speakeasy.totp.verify({
+              secret: user.twoFactorSecret,
+              encoding: "base32",
+              token: twoFactorCode,
+              window: 2,
+            });
 
-            if (twoFactorMethod === "APP") {
-              // Verify TOTP code from authenticator app
-              const isValid = speakeasy.totp.verify({
-                secret: user.twoFactorSecret,
-                encoding: "base32",
-                token: twoFactorCode,
-                window: 2,
-              });
-
-              if (!isValid) {
-                throw new Error("INVALID_2FA_CODE");
-              }
-            } else if (twoFactorMethod === "EMAIL") {
-              // For email 2FA, we need to verify against stored code
-              // The code is stored in format "CODE:TIMESTAMP" in twoFactorSecret during login request
-              const storedData = user.twoFactorLoginCode;
-              if (!storedData) {
-                throw new Error("2FA_CODE_EXPIRED");
-              }
-
-              const [storedCode, timestamp] = storedData.split(":");
-              const codeAge = Date.now() - parseInt(timestamp);
-              const maxAge = 10 * 60 * 1000; // 10 minutes
-
-              if (codeAge > maxAge) {
-                throw new Error("2FA_CODE_EXPIRED");
-              }
-
-              if (storedCode !== twoFactorCode) {
-                throw new Error("INVALID_2FA_CODE");
-              }
-
-              // Clear the login code after successful verification
-              await prisma.user.update({
-                where: { id: user.id },
-                data: { twoFactorLoginCode: null } as any,
-              });
+            if (!isValid) {
+              throw new Error("INVALID_2FA_CODE");
             }
+          } else if (twoFactorMethod === "EMAIL") {
+            // Stored by /api/auth/2fa-login in format "CODE:TIMESTAMP"
+            const storedData = user.twoFactorLoginCode;
+            if (!storedData) {
+              throw new Error("2FA_CODE_EXPIRED");
+            }
+
+            const [storedCode, timestamp] = storedData.split(":");
+            const codeAge = Date.now() - parseInt(timestamp);
+            const maxAge = 10 * 60 * 1000; // 10 minutes
+
+            if (!(codeAge <= maxAge)) {
+              throw new Error("2FA_CODE_EXPIRED");
+            }
+
+            if (storedCode !== twoFactorCode) {
+              throw new Error("INVALID_2FA_CODE");
+            }
+
+            // Use up the code; if another login got there first, refuse
+            const used = await prisma.user.updateMany({
+              where: { id: user.id, twoFactorLoginCode: storedData },
+              data: { twoFactorLoginCode: null },
+            });
+            if (used.count !== 1) {
+              throw new Error("2FA_CODE_EXPIRED");
+            }
+          } else {
+            // 2FA is on but not set up in a way we can check
+            throw new Error("INVALID_2FA_CODE");
           }
         }
 

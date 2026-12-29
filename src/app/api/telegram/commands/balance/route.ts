@@ -7,6 +7,7 @@ import {
   convertCurrency,
   trackTelegramActivity,
 } from "@/lib/telegram-bot-helper";
+import { requireTelegramSecret } from "@/lib/middleware/telegram";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,9 @@ export const dynamic = "force-dynamic";
  * Handle /balance command - Show account balance with real-time updates
  */
 export async function POST(req: NextRequest) {
+  const denied = requireTelegramSecret(req);
+  if (denied) return denied;
+
   try {
     const body = await req.json();
     const { telegramId, chatId } = body;

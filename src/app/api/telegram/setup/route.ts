@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/middleware/auth";
 
 export async function GET(req: NextRequest) {
+  const { error: denied } = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const botToken = process.env.TELEGRAM_BOT_TOKEN;
     const secretToken = process.env.TELEGRAM_SECRET_TOKEN;
@@ -69,6 +73,9 @@ export async function GET(req: NextRequest) {
 
 // POST endpoint for webhook management
 export async function POST(req: NextRequest) {
+  const { error: denied } = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const botToken = process.env.TELEGRAM_BOT_TOKEN;
 

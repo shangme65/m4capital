@@ -9,6 +9,7 @@ import {
   convertCurrency,
   trackTelegramActivity,
 } from "@/lib/telegram-bot-helper";
+import { requireTelegramSecret } from "@/lib/middleware/telegram";
 import { generateId } from "@/lib/generate-id";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +19,9 @@ export const dynamic = "force-dynamic";
  * Handle /portfolio command - Show detailed portfolio with real-time updates
  */
 export async function POST(req: NextRequest) {
+  const denied = requireTelegramSecret(req);
+  if (denied) return denied;
+
   try {
     const body = await req.json();
     const { telegramId, chatId } = body;

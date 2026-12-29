@@ -6,6 +6,7 @@ import {
   getUserByTelegramId,
   trackTelegramActivity,
 } from "@/lib/telegram-bot-helper";
+import { requireTelegramSecret } from "@/lib/middleware/telegram";
 import { generateTransactionReference } from "@/lib/p2p-transfer-utils";
 import { generateId } from "@/lib/generate-id";
 
@@ -16,6 +17,9 @@ export const dynamic = "force-dynamic";
  * Handle P2P transfer via Telegram
  */
 export async function POST(req: NextRequest) {
+  const denied = requireTelegramSecret(req);
+  if (denied) return denied;
+
   try {
     const body = await req.json();
     const { telegramId, chatId, command } = body;

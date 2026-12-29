@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/middleware/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -6,6 +7,9 @@ export const dynamic = "force-dynamic";
  * Test NOWPayments API connection and credentials
  */
 export async function GET() {
+  const { error: denied } = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const apiKey = process.env.NOWPAYMENTS_API_KEY;
     const isSandbox = process.env.NOWPAYMENTS_SANDBOX === "true";

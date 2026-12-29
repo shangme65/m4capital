@@ -1,6 +1,7 @@
 import { generateId } from "@/lib/generate-id";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/middleware/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +10,9 @@ export const dynamic = "force-dynamic";
  * Create welcome notification for new users
  */
 export async function POST(request: NextRequest) {
+  const { error: denied } = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { userId } = await request.json();
 

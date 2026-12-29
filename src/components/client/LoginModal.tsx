@@ -198,63 +198,21 @@ export default function LoginModal({
     setIsVerifying2FA(true);
 
     try {
-      // For APP (authenticator), verify first via API since it doesn't consume the code
-      if (twoFactorMethod === "authenticator") {
-        const verifyResponse = await fetch("/api/auth/verify-2fa", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: email.toLowerCase().trim(),
-            password,
-            code: twoFactorCode,
-            method: "APP",
-          }),
-        });
-
-        const verifyData = await verifyResponse.json();
-
-        if (!verifyResponse.ok) {
-          setIsVerifying2FA(false);
-          setError(verifyData.error || "Invalid verification code");
-          return;
-        }
-      } else {
-        // For EMAIL, verify via API but it will clear the code
-        // So we use a special flag to skip auth.ts verification
-        const verifyResponse = await fetch("/api/auth/verify-2fa", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: email.toLowerCase().trim(),
-            password,
-            code: twoFactorCode,
-            method: "EMAIL",
-          }),
-        });
-
-        const verifyData = await verifyResponse.json();
-
-        if (!verifyResponse.ok) {
-          setIsVerifying2FA(false);
-          setError(verifyData.error || "Invalid verification code");
-          return;
-        }
-      }
-
-      // 2FA verified, now proceed with actual login
-      // Pass skipTwoFactor to bypass 2FA check in auth.ts since we already verified
+      // The server checks the code as part of the login itself
       const result = await signIn("credentials", {
         redirect: false,
         email: email.toLowerCase().trim(),
         password,
-        twoFactorCode,
-        twoFactorMethod: twoFactorMethod === "authenticator" ? "APP" : "EMAIL",
-        twoFactorVerified: "true", // Flag to skip 2FA check in auth.ts
+        twoFactorCode: twoFactorCode.trim(),
       });
 
       setIsVerifying2FA(false);
 
-      if (result?.error) {
+      if (result?.error === "INVALID_2FA_CODE") {
+        setError("Invalid verification code");
+      } else if (result?.error === "2FA_CODE_EXPIRED") {
+        setError("Verification code expired. Please request a new one.");
+      } else if (result?.error) {
         setError("Login failed. Please try again.");
       } else {
         onClose();
