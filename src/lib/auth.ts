@@ -9,6 +9,10 @@ import bcrypt from "bcryptjs";
 import { User } from "@prisma/client";
 import { generateId } from "./generate-id";
 import { sendPushNotification } from "./push-notifications";
+import {
+  allowTwoFactorAttempt,
+  clearTwoFactorAttempts,
+} from "./two-factor-attempts";
 
 // Temporary store for user-agent strings captured in authorize() and read in events.signIn()
 const pendingLoginAgents = new Map<string, string>();
@@ -139,6 +143,10 @@ export const authOptions: AuthOptions = {
             throw new Error(`2FA_REQUIRED:${twoFactorMethod}`);
           }
 
+          if (!(await allowTwoFactorAttempt(user.id))) {
+            throw new Error("2FA_TOO_MANY_ATTEMPTS");
+          }
+
           // Always verified here: nothing the client sends can vouch for it
           if (twoFactorMethod === "APP" && user.twoFactorSecret) {
             // Verify TOTP code from authenticator app
@@ -184,6 +192,8 @@ export const authOptions: AuthOptions = {
             // 2FA is on but not set up in a way we can check
             throw new Error("INVALID_2FA_CODE");
           }
+
+          await clearTwoFactorAttempts(user.id);
         }
 
         // Capture user-agent for later use in events.signIn

@@ -90,28 +90,17 @@ export async function POST(request: NextRequest) {
     console.log("🔑 IPN Secret configured:", !!ipnSecret);
 
     if (!ipnSecret) {
-      console.error("❌ NOWPAYMENTS_IPN_SECRET not configured!");
-      console.log(
-        "⚠️ Proceeding without signature verification (INSECURE - FIX IN PRODUCTION)",
+      // Without the secret anyone could report a deposit as paid
+      console.error("❌ NOWPAYMENTS_IPN_SECRET not configured; refusing webhook");
+      return NextResponse.json(
+        { error: "Webhook not configured" },
+        { status: 500 },
       );
-      // Don't fail - just log warning and continue
-    } else {
-      const isValid = nowPayments.verifyIPNSignature(
-        body,
-        signature,
-        ipnSecret,
-      );
-      console.log("🔐 Signature valid:", isValid);
+    }
 
-      if (!isValid) {
-        console.error("❌ Invalid signature");
-        console.error("Expected signature calculated from body");
-        console.error("Received signature:", signature);
-        return NextResponse.json(
-          { error: "Invalid signature" },
-          { status: 403 },
-        );
-      }
+    if (!nowPayments.verifyIPNSignature(body, signature, ipnSecret)) {
+      console.error("❌ Invalid signature");
+      return NextResponse.json({ error: "Invalid signature" }, { status: 403 });
     }
 
     const {

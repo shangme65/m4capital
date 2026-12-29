@@ -314,6 +314,34 @@ class PIXPaymentClient {
     };
   }
 
+  /**
+   * Ask Asaas what really happened to a payment. Used to check webhooks.
+   * Anything that is neither paid nor clearly dead (such as a payment under
+   * risk analysis) is "open" and should be left alone.
+   */
+  async getAsaasOutcome(
+    paymentId: string
+  ): Promise<"paid" | "cancelled" | "open"> {
+    const response = await fetch(
+      `${this.baseUrl}/payments/${encodeURIComponent(paymentId)}`,
+      { headers: { access_token: this.accessToken }, cache: "no-store" }
+    );
+
+    if (!response.ok) {
+      throw new Error(`Asaas payment lookup failed: ${response.status}`);
+    }
+
+    const payment = await response.json();
+
+    if (payment.status === "RECEIVED" || payment.status === "CONFIRMED") {
+      return "paid";
+    }
+    if (payment.deleted === true || payment.status === "OVERDUE") {
+      return "cancelled";
+    }
+    return "open";
+  }
+
   private mapAsaasStatus(
     status: string
   ): "pending" | "paid" | "expired" | "cancelled" {

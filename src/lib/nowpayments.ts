@@ -81,6 +81,17 @@ interface PaymentEstimate {
   estimated_amount: number;
 }
 
+/** Sort object keys the way NOWPayments does before signing a callback */
+function sortKeys(value: any): any {
+  if (!value || typeof value !== "object") return value;
+  return Object.keys(value)
+    .sort()
+    .reduce((sorted: Record<string, any>, key) => {
+      sorted[key] = sortKeys(value[key]);
+      return sorted;
+    }, {});
+}
+
 class NOWPaymentsClient {
   private apiKey: string;
   private baseUrl: string;
@@ -215,10 +226,21 @@ class NOWPaymentsClient {
     ipnSecret: string
   ): boolean {
     const crypto = require("crypto");
-    const hmac = crypto.createHmac("sha512", ipnSecret);
-    hmac.update(body);
-    const expectedSignature = hmac.digest("hex");
-    return signature === expectedSignature;
+    const matches = (text: string) => {
+      const expected = crypto
+        .createHmac("sha512", ipnSecret)
+        .update(text)
+        .digest();
+      const received = Buffer.from(signature, "hex");
+      return (
+        received.length === expected.length &&
+        crypto.timingSafeEqual(received, expected)
+      );
+    };
+
+    // NOWPayments signs the JSON with its keys sorted, at every level, which
+    // is not necessarily the order they are sent in
+    return matches(body) || matches(JSON.stringify(sortKeys(JSON.parse(body))));
   }
 }
 

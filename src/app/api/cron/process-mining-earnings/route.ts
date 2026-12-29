@@ -35,35 +35,29 @@ const BTC_USD_APPROX = 60000;
  */
 export async function GET(request: NextRequest) {
   // ── Auth ────────────────────────────────────────────────────────────────
-  // Accept either:
-  //  • Vercel's internal cron header (set when cron is defined in vercel.json)
-  //  • Bearer CRON_SECRET (GitHub Actions / external cron services)
+  // Vercel Cron and GitHub Actions both send CRON_SECRET as a bearer token.
+  // The x-vercel-cron header proves nothing: anyone can send it.
 
-  const isVercelCron = request.headers.get("x-vercel-cron") === "1";
-  const authHeader = request.headers.get("authorization");
-  const token = authHeader?.replace("Bearer ", "");
   const expectedSecret = process.env.CRON_SECRET;
 
-  if (!isVercelCron) {
-    if (!expectedSecret) {
-      console.error("❌ [Mining Cron] CRON_SECRET not configured");
-      return createErrorResponse(
-        "Configuration error",
-        "CRON_SECRET not configured",
-        undefined,
-        500,
-      );
-    }
+  if (!expectedSecret) {
+    console.error("❌ [Mining Cron] CRON_SECRET not configured");
+    return createErrorResponse(
+      "Configuration error",
+      "CRON_SECRET not configured",
+      undefined,
+      500,
+    );
+  }
 
-    if (token !== expectedSecret) {
-      console.error("❌ [Mining Cron] Invalid cron secret");
-      return createErrorResponse(
-        "Unauthorized",
-        "Invalid cron secret",
-        undefined,
-        401,
-      );
-    }
+  if (request.headers.get("authorization") !== `Bearer ${expectedSecret}`) {
+    console.error("❌ [Mining Cron] Invalid cron secret");
+    return createErrorResponse(
+      "Unauthorized",
+      "Invalid cron secret",
+      undefined,
+      401,
+    );
   }
 
   console.log("⛏️  [Mining Cron] Starting daily earnings processing...");

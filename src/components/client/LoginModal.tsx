@@ -212,6 +212,8 @@ export default function LoginModal({
         setError("Invalid verification code");
       } else if (result?.error === "2FA_CODE_EXPIRED") {
         setError("Verification code expired. Please request a new one.");
+      } else if (result?.error === "2FA_TOO_MANY_ATTEMPTS") {
+        setError("Too many wrong codes. Please try again in 15 minutes.");
       } else if (result?.error) {
         setError("Login failed. Please try again.");
       } else {

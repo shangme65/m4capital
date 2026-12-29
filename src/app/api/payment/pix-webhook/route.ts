@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { headers } from "next/headers";
+import { pixPayments } from "@/lib/pix-payments";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +13,6 @@ export const dynamic = "force-dynamic";
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const headersList = headers();
 
     console.log("PIX Webhook received:", {
       provider: process.env.PIX_PROVIDER,
@@ -111,13 +110,16 @@ async function handleMercadoPagoWebhook(body: any) {
 
 /**
  * Handle Asaas webhook
+ *
+ * The message itself is not trusted, since anyone can send one. It only tells
+ * us which payment to look up; what happens next depends on Asaas's answer.
  */
 async function handleAsaasWebhook(body: any) {
   try {
     const event = body.event;
     const payment = body.payment;
 
-    if (!payment?.id) {
+    if (typeof payment?.id !== "string" || !payment.id) {
       return NextResponse.json({ error: "No payment data" }, { status: 400 });
     }
 
@@ -135,12 +137,11 @@ async function handleAsaasWebhook(body: any) {
       );
     }
 
-    // Process based on event type
-    if (event === "PAYMENT_RECEIVED" || event === "PAYMENT_CONFIRMED") {
-      if (deposit.status === "PENDING") {
-        await processApprovedPayment(deposit);
-      }
-    } else if (event === "PAYMENT_OVERDUE" || event === "PAYMENT_DELETED") {
+    const outcome = await pixPayments.getAsaasOutcome(payment.id);
+
+    if (outcome === "paid") {
+      await processApprovedPayment(deposit);
+    } else if (outcome === "cancelled") {
       await processCancelledPayment(deposit);
     }
 
@@ -166,15 +167,16 @@ async function processApprovedPayment(deposit: any) {
   console.log("Processing approved PIX payment:", deposit.id);
 
   await prisma.$transaction(async (tx) => {
-    // Update deposit status
-    await tx.deposit.update({
-      where: { id: deposit.id },
+    // Only the request that moves it out of PENDING may credit it
+    const claimed = await tx.deposit.updateMany({
+      where: { id: deposit.id, status: "PENDING" },
       data: {
         status: "COMPLETED",
         paymentStatus: "approved",
         updatedAt: new Date(),
       },
     });
+    if (claimed.count !== 1) return;
 
     // Credit user's portfolio
     await tx.portfolio.update({
@@ -200,8 +202,9 @@ async function processApprovedPayment(deposit: any) {
 async function processCancelledPayment(deposit: any) {
   console.log("Processing cancelled PIX payment:", deposit.id);
 
-  await prisma.deposit.update({
-    where: { id: deposit.id },
+  // Never touch a deposit that has already been credited
+  await prisma.deposit.updateMany({
+    where: { id: deposit.id, status: "PENDING" },
     data: {
       status: "FAILED",
       paymentStatus: "cancelled",

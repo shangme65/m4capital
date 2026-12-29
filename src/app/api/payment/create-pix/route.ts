@@ -278,14 +278,16 @@ export async function GET(request: NextRequest) {
     // Update deposit if payment is confirmed
     if (pixStatus.status === "paid" && deposit.status === "PENDING") {
       await prisma.$transaction(async (tx) => {
-        // Update deposit status
-        await tx.deposit.update({
-          where: { id: deposit.id },
+        // Only the request that moves it out of PENDING may credit it; the
+        // webhook or another status check may be doing the same right now
+        const claimed = await tx.deposit.updateMany({
+          where: { id: deposit.id, status: "PENDING" },
           data: {
             status: "COMPLETED",
             updatedAt: new Date(),
           },
         });
+        if (claimed.count !== 1) return;
 
         // Credit user's portfolio
         await tx.portfolio.update({
