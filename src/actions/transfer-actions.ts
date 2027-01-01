@@ -18,6 +18,7 @@ interface TransferActionResult {
     amount: number;
     recipient: string;
     recipientName?: string;
+    timestamp: string;
   };
 }
 
@@ -48,6 +49,8 @@ export async function transferCryptoAction(
     if (!isEmail && !isAccountNumber) {
       return { success: false, error: "Invalid recipient identifier" };
     }
+
+    const transactionTimestamp = new Date();
 
     // Get sender with portfolio
     const sender = await prisma.user.findUnique({
@@ -162,8 +165,8 @@ export async function transferCryptoAction(
             receiverEmail: recipient.email || "",
             receiverName: recipient.name || "Unknown",
             transactionReference,
-            processedAt: new Date(),
-            updatedAt: new Date(),
+            processedAt: transactionTimestamp,
+            updatedAt: transactionTimestamp,
           },
         });
 
@@ -322,8 +325,8 @@ export async function transferCryptoAction(
             receiverEmail: recipient.email || "",
             receiverName: recipient.name || "Unknown",
             transactionReference: generateTransactionReference(),
-            processedAt: new Date(),
-            updatedAt: new Date(),
+            processedAt: transactionTimestamp,
+            updatedAt: transactionTimestamp,
           },
         });
 
@@ -364,6 +367,7 @@ export async function transferCryptoAction(
         amount,
         recipient: dest,
         recipientName: recipient.name || undefined,
+        timestamp: transactionTimestamp.toISOString(),
       },
     };
   } catch (error) {

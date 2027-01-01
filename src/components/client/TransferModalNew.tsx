@@ -76,6 +76,7 @@ export default function TransferModalNew({
     value: number;
     recipient: string;
     recipientName?: string;
+    timestamp: string;
   } | null>(null);
   const [isPending, startTransition] = useTransition();
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
@@ -419,12 +420,15 @@ export default function TransferModalNew({
         return;
       }
 
+      const transactionTimestamp =
+        result.data?.timestamp ?? new Date().toISOString();
+
       addTransaction({
         type: "transfer" as const,
         asset: transferData.asset,
         amount: assetAmount,
         value: usdValue,
-        timestamp: new Date().toLocaleString(),
+        timestamp: new Date(transactionTimestamp).toLocaleString(),
         status: "completed" as const,
         fee: transferFee,
         method: "P2P Transfer",
@@ -445,6 +449,7 @@ export default function TransferModalNew({
         value: usdValue,
         recipient: transferData.destination,
         recipientName: result.data?.recipientName || receiverName || undefined,
+        timestamp: transactionTimestamp,
       });
       setStep(4);
     });
@@ -1691,7 +1696,9 @@ export default function TransferModalNew({
                         <span
                           className={`font-semibold ${isDark ? "text-white" : "text-gray-900"}`}
                         >
-                          {new Date().toLocaleDateString()}
+                          {new Date(
+                            successData.timestamp,
+                          ).toLocaleDateString()}
                         </span>
                       </div>
                       <div className="flex justify-between text-sm">
@@ -1703,7 +1710,9 @@ export default function TransferModalNew({
                         <span
                           className={`font-semibold ${isDark ? "text-white" : "text-gray-900"}`}
                         >
-                          {new Date().toLocaleTimeString()}
+                          {new Date(
+                            successData.timestamp,
+                          ).toLocaleTimeString()}
                         </span>
                       </div>
                     </div>
