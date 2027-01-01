@@ -45,6 +45,7 @@ interface BuyCryptoResult {
     amount: number;
     value: number;
     balance: number;
+    timestamp?: string;
   };
 }
 
@@ -73,6 +74,8 @@ export async function buyCryptoAction(
     if (!Number.isFinite(amount) || !Number.isFinite(price)) {
       return { success: false, error: "Invalid amount or price. Please try again." };
     }
+
+    const transactionTimestamp = new Date();
 
     // Calculate total cost in USD
     const totalCostUSD = amount * price;
@@ -201,9 +204,9 @@ export async function buyCryptoAction(
           profit: new Decimal(0),
           commission: new Decimal(0),
           status: "CLOSED",
-          openedAt: new Date(),
-          closedAt: new Date(),
-          updatedAt: new Date(),
+          openedAt: transactionTimestamp,
+          closedAt: transactionTimestamp,
+          updatedAt: transactionTimestamp,
           metadata: {
             method: "USD_BALANCE",
             cryptoSymbol: symbol,
@@ -237,7 +240,7 @@ export async function buyCryptoAction(
         amount: displayAmountInPreferred,
         asset: userPreferredCurrency,
         read: false,
-        createdAt: new Date(),
+        createdAt: transactionTimestamp,
       },
     });
 
@@ -305,6 +308,8 @@ export async function sellCryptoAction(
     if (!Number.isFinite(amount) || !Number.isFinite(price)) {
       return { success: false, error: "Invalid amount or price. Please try again." };
     }
+
+    const transactionTimestamp = new Date();
 
     // Calculate total value in USD
     const totalValueUSD = amount * price;
@@ -423,9 +428,9 @@ export async function sellCryptoAction(
           profit: new Decimal(netReceivedUSD - amount * price),
           commission: new Decimal(feeUSD),
           status: "CLOSED",
-          openedAt: new Date(),
-          closedAt: new Date(),
-          updatedAt: new Date(),
+          openedAt: transactionTimestamp,
+          closedAt: transactionTimestamp,
+          updatedAt: transactionTimestamp,
           metadata: {
             method: "USD_BALANCE",
             cryptoSymbol: symbol,
@@ -461,7 +466,7 @@ export async function sellCryptoAction(
         amount: displayAmountInPreferred,
         asset: userPreferredCurrency,
         read: false,
-        createdAt: new Date(),
+        createdAt: transactionTimestamp,
       },
     });
 
@@ -489,6 +494,7 @@ export async function sellCryptoAction(
         amount,
         value: netReceivedUSD,
         balance: newBalance,
+        timestamp: transactionTimestamp.toISOString(),
       },
     };
   } catch (error) {

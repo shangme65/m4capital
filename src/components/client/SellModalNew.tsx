@@ -65,6 +65,7 @@ export default function SellModal({ isOpen, onClose }: SellModalProps) {
     asset: string;
     amount: number;
     value: number;
+    timestamp: string;
   } | null>(null);
   const [isPending, startTransition] = useTransition();
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
@@ -256,13 +257,15 @@ export default function SellModal({ isOpen, onClose }: SellModalProps) {
       );
 
       if (result.success && result.data) {
+        const transactionTimestamp =
+          result.data.timestamp ?? new Date().toISOString();
         // Store the received value (after fee) in USD
         addTransaction({
           type: "sell" as const,
           asset: sellData.asset,
           amount: cryptoAmount,
           value: usdValue, // This is the received amount after fee in USD
-          timestamp: new Date().toLocaleString(),
+          timestamp: new Date(transactionTimestamp).toLocaleString(),
           status: "completed" as const,
           fee: convertAmount(fee, true), // Store fee in USD
           method: `${preferredCurrency} Balance`,
@@ -274,6 +277,7 @@ export default function SellModal({ isOpen, onClose }: SellModalProps) {
           asset: sellData.asset,
           amount: cryptoAmount,
           value: receivedValue, // Store in preferred currency for display
+          timestamp: transactionTimestamp,
         });
         setStep(4);
         await refetch(); // Refresh portfolio data
@@ -1065,7 +1069,9 @@ export default function SellModal({ isOpen, onClose }: SellModalProps) {
                         <span
                           className={`font-semibold ${isDark ? "text-white" : "text-gray-900"}`}
                         >
-                          {new Date().toLocaleDateString()}
+                          {new Date(
+                            successData.timestamp,
+                          ).toLocaleDateString()}
                         </span>
                       </div>
                       <div className="flex justify-between text-sm">
@@ -1077,7 +1083,9 @@ export default function SellModal({ isOpen, onClose }: SellModalProps) {
                         <span
                           className={`font-semibold ${isDark ? "text-white" : "text-gray-900"}`}
                         >
-                          {new Date().toLocaleTimeString()}
+                          {new Date(
+                            successData.timestamp,
+                          ).toLocaleTimeString()}
                         </span>
                       </div>
                     </div>

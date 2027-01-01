@@ -9,6 +9,7 @@ import { generateId } from "@/lib/generate-id";
 import { generateTransactionReference } from "@/lib/p2p-transfer-utils";
 import { getCurrencySymbol } from "@/lib/currencies";
 import { convertCurrency } from "@/lib/telegram-bot-helper";
+import { sendTransferNotifications } from "@/lib/transfer-notifications";
 
 interface TransferActionResult {
   success: boolean;
@@ -91,6 +92,8 @@ export async function transferCryptoAction(
     // Get currencies for proper display
     const senderCurrency = sender.preferredCurrency || "USD";
     const recipientCurrency = recipient.preferredCurrency || "USD";
+    let senderNotificationMessage = "";
+    let recipientNotificationMessage = "";
 
     // Generate transaction reference
     const transactionReference = generateTransactionReference();
@@ -109,6 +112,10 @@ export async function transferCryptoAction(
       let receiverMessage = `You have successfully received a transfer of ${senderSymbol}${displayAmount.toFixed(2)} from ${
         sender.name || sender.email
       }`;
+      senderNotificationMessage = `Your transfer of ${senderSymbol}${displayAmount.toFixed(2)} to ${
+        recipient.name || recipient.email
+      } has been sent successfully`;
+      recipientNotificationMessage = receiverMessage;
       if (senderCurrency !== recipientCurrency) {
         try {
           const convertedAmount = await convertCurrency(
@@ -122,6 +129,7 @@ export async function transferCryptoAction(
         } catch (error) {
           console.error("Failed to convert currency for notification:", error);
         }
+        recipientNotificationMessage = receiverMessage;
       }
 
       await prisma.$transaction(async (tx) => {
@@ -176,9 +184,7 @@ export async function transferCryptoAction(
             userId: sender.id,
             type: "TRANSACTION",
             title: "Transfer Sent",
-            message: `Your transfer of ${senderSymbol}${displayAmount.toFixed(2)} to ${
-              recipient.name || recipient.email
-            } has been sent successfully`,
+            message: senderNotificationMessage,
             amount: -displayAmount,
             asset: senderCurrency,
           },
@@ -236,6 +242,8 @@ export async function transferCryptoAction(
           recipient.name || recipient.email
         }`;
       }
+      senderNotificationMessage = senderMessage;
+      recipientNotificationMessage = receiverMessage;
       if (usdValue > 0) {
         try {
           const fiatValueRecipient = await convertCurrency(
@@ -257,6 +265,8 @@ export async function transferCryptoAction(
               recipient.name || recipient.email
             }`;
           }
+          senderNotificationMessage = senderMessage;
+          recipientNotificationMessage = receiverMessage;
         } catch (error) {
           console.error(
             "Failed to convert crypto value for notification:",
@@ -337,7 +347,7 @@ export async function transferCryptoAction(
             userId: sender.id,
             type: "TRANSACTION",
             title: "Transfer Sent",
-            message: senderMessage,
+            message: senderNotificationMessage,
             amount: -amount,
             asset: asset,
           },
@@ -349,13 +359,33 @@ export async function transferCryptoAction(
             userId: recipient.id,
             type: "TRANSACTION",
             title: "Transfer Received",
-            message: receiverMessage,
+            message: recipientNotificationMessage,
             amount: amount,
             asset: asset,
           },
         });
       });
     }
+
+    await sendTransferNotifications({
+      sender: {
+        id: sender.id,
+        email: sender.email,
+        name: sender.name,
+        emailNotifications: sender.emailNotifications,
+      },
+      recipient: {
+        id: recipient.id,
+        email: recipient.email,
+        name: recipient.name,
+        emailNotifications: recipient.emailNotifications,
+      },
+      senderMessage: senderNotificationMessage,
+      recipientMessage: recipientNotificationMessage,
+      senderSubject: `Transfer Sent - M4 Capital`,
+      recipientSubject: `Transfer Received - M4 Capital`,
+      transactionTimestamp: transactionTimestamp.toISOString(),
+    });
 
     revalidatePath("/dashboard");
     revalidatePath("/finance");
