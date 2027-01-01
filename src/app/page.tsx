@@ -607,6 +607,14 @@ function AuthHandler() {
     if (hasHandled) return;
 
     const auth = searchParams.get("auth");
+    const referralCode = searchParams.get("ref");
+
+    if (referralCode) {
+      window.sessionStorage.setItem(
+        "m4capital_referral_code",
+        referralCode,
+      );
+    }
 
     if (auth === "login") {
       setHasHandled(true);
@@ -614,6 +622,7 @@ function AuthHandler() {
       const url = new URL(window.location.href);
       url.searchParams.delete("auth");
       url.searchParams.delete("callbackUrl");
+      url.searchParams.delete("ref");
       window.history.replaceState({}, "", url.pathname);
       // Then open modal
       openLoginModal();
@@ -623,6 +632,7 @@ function AuthHandler() {
       const url = new URL(window.location.href);
       url.searchParams.delete("auth");
       url.searchParams.delete("callbackUrl");
+      url.searchParams.delete("ref");
       window.history.replaceState({}, "", url.pathname);
       // Then open modal
       openSignupModal();

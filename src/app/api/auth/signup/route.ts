@@ -23,6 +23,7 @@ const signupSchema = z.object({
   password: z.string().min(6, "Password must be at least 6 characters"),
   accountType: z.enum(["STANDARD", "INVESTOR", "TRADER"]).default("STANDARD"),
   country: z.string().min(1, "Country is required"),
+  referralCode: z.string().max(32).optional(),
 });
 
 // Force dynamic to ensure fresh data on each request
@@ -54,7 +55,14 @@ export async function POST(req: Request) {
       );
     }
 
-    const { name, email, password, accountType, country } = validation.data;
+    const {
+      name,
+      email,
+      password,
+      accountType,
+      country,
+      referralCode,
+    } = validation.data;
 
     const exist = await prisma.user.findUnique({
       where: {
@@ -84,6 +92,26 @@ export async function POST(req: Request) {
       }
     }
 
+    const referrer = referralCode
+      ? await prisma.user.findUnique({
+          where: { referralCode },
+          select: { id: true },
+        })
+      : null;
+
+    let generatedReferralCode = "";
+    while (!generatedReferralCode) {
+      const candidate = generateId()
+        .replace(/[^a-zA-Z0-9]/g, "")
+        .slice(0, 10)
+        .toUpperCase();
+      const existing = await prisma.user.findUnique({
+        where: { referralCode: candidate },
+        select: { id: true },
+      });
+      if (!existing) generatedReferralCode = candidate;
+    }
+
     const user = await prisma.user.create({
       data: {
         id: generateId(),
@@ -97,6 +125,8 @@ export async function POST(req: Request) {
         preferredCurrency,
         preferredLanguage,
         accountNumber: generateAccountNumber(),
+        referralCode: generatedReferralCode,
+        referredById: referrer?.id,
         isEmailVerified: false,
         updatedAt: new Date(),
         Portfolio: {

@@ -105,6 +105,11 @@ export default function EmailSignupModal({
     setIsLoading(true);
 
     try {
+      const referralCode =
+        typeof window !== "undefined"
+          ? window.sessionStorage.getItem("m4capital_referral_code") ??
+            undefined
+          : undefined;
       const response = await fetch("/api/auth/signup", {
         method: "POST",
         headers: {
@@ -116,12 +121,14 @@ export default function EmailSignupModal({
           password,
           accountType,
           country,
+          referralCode,
         }),
       });
 
       const data = await response.json();
 
       if (response.ok && data.success) {
+        window.sessionStorage.removeItem("m4capital_referral_code");
         // Show verification modal
         setRegisteredEmail(email.toLowerCase().trim());
         setShowVerification(true);

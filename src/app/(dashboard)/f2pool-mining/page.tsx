@@ -24,6 +24,7 @@ import {
   Star,
   Shield,
   ChevronRight,
+  ChevronDown,
   Plus,
   X,
   Calculator,
@@ -51,6 +52,10 @@ import { usePortfolio } from "@/lib/usePortfolio";
 import { VscVerifiedFilled } from "react-icons/vsc";
 import ThemeLogo from "@/components/client/ThemeLogo";
 import { useNotifications } from "@/contexts/NotificationContext";
+import {
+  calculateEstimatedMiningProfit,
+  type BitcoinNetworkStats,
+} from "@/lib/mining-network-stats";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -255,6 +260,128 @@ function Sparkline({
       />
     </svg>
   );
+}
+
+function WalletCurrencyDropdown({
+  value,
+  onChange,
+  isDark,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  isDark: boolean;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const selected = PURCHASE_CRYPTOS.find((c) => c.symbol === value) ??
+    PURCHASE_CRYPTOS[0];
+
+  useEffect(() => {
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsOpen(false);
+    };
+    document.addEventListener("mousedown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("mousedown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, []);
+
+  const selectCurrency = (symbol: string) => {
+    onChange(symbol);
+    setIsOpen(false);
+  };
+
+  return (
+    <div ref={dropdownRef} className="relative flex-1">
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen((open) => !open)}
+        onKeyDown={(event) => {
+          if (
+            event.key === "ArrowDown" ||
+            event.key === "Enter" ||
+            event.key === " "
+          ) {
+            event.preventDefault();
+            setIsOpen(true);
+          }
+        }}
+        className={`w-full rounded-lg px-2.5 py-2 text-xs border focus:outline-none focus:border-orange-500 flex items-center justify-between gap-2 ${isDark ? "bg-gray-700 border-gray-600 text-white" : "bg-white border-gray-300 text-gray-900"}`}
+      >
+        <span className="flex items-center gap-2 min-w-0">
+          <CryptoIcon symbol={selected.symbol} size="xs" />
+          <span className="truncate">
+            {selected.symbol} — {selected.network ?? selected.label}
+          </span>
+        </span>
+        <ChevronDown
+          size={14}
+          className={`flex-shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`}
+        />
+      </button>
+      {isOpen && (
+        <div
+          role="listbox"
+          className={`absolute z-[70] left-0 right-0 top-full mt-1 rounded-lg border shadow-xl overflow-y-auto max-h-64 ${isDark ? "bg-gray-800 border-gray-600" : "bg-white border-gray-200"}`}
+        >
+          {PURCHASE_CRYPTOS.map((currency) => {
+            const isSelected = currency.symbol === value;
+            return (
+              <button
+                key={currency.id}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                onClick={() => selectCurrency(currency.symbol)}
+                className={`w-full px-2.5 py-2 flex items-center gap-2 text-left text-xs transition-colors ${isSelected ? "bg-orange-500/15" : ""} ${isDark ? "hover:bg-gray-700 text-white" : "hover:bg-gray-50 text-gray-900"}`}
+              >
+                <CryptoIcon symbol={currency.symbol} size="sm" />
+                <span className="flex-1 min-w-0">
+                  <span className="block font-semibold">
+                    {currency.symbol} — {currency.label}
+                  </span>
+                  <span
+                    className={`block text-[10px] ${isDark ? "text-gray-400" : "text-gray-500"}`}
+                  >
+                    {currency.network ?? currency.label}
+                  </span>
+                </span>
+                {isSelected && (
+                  <Check size={14} className="text-orange-500 flex-shrink-0" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function aggregateEarningsByDay(records: any[]) {
+  const byDay = new Map<string, { date: string; amountUsd: number }>();
+  records.forEach((record) => {
+    const date = new Date(record.date).toISOString().slice(0, 10);
+    const existing = byDay.get(date);
+    byDay.set(date, {
+      date,
+      amountUsd:
+        (existing?.amountUsd ?? 0) + Number(record.amountUsd ?? 0),
+    });
+  });
+  return [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
 function useAdaptiveMotionProfile() {
@@ -1119,7 +1246,6 @@ const MINING_PLANS_UI = [
     hashrate: "50 TH/s",
     price: 14999,
     duration: 30,
-    dailyProfit: "0.03856 BTC (~$2,313)",
     popular: false,
     color: "#6B7280",
   },
@@ -1129,7 +1255,6 @@ const MINING_PLANS_UI = [
     hashrate: "150 TH/s",
     price: 29999,
     duration: 60,
-    dailyProfit: "0.04241 BTC (~$2,545)",
     popular: false,
     color: "#3B82F6",
   },
@@ -1139,7 +1264,6 @@ const MINING_PLANS_UI = [
     hashrate: "500 TH/s",
     price: 49999,
     duration: 90,
-    dailyProfit: "0.04665 BTC (~$2,799)",
     popular: false,
     color: "#8B5CF6",
   },
@@ -1149,7 +1273,6 @@ const MINING_PLANS_UI = [
     hashrate: "1.5 PH/s",
     price: 99999,
     duration: 120,
-    dailyProfit: "0.05132 BTC (~$3,079)",
     popular: true,
     color: "#F97316",
   },
@@ -1159,7 +1282,6 @@ const MINING_PLANS_UI = [
     hashrate: "5 PH/s",
     price: 199999,
     duration: 180,
-    dailyProfit: "0.05645 BTC (~$3,387)",
     popular: false,
     color: "#EF4444",
   },
@@ -1169,11 +1291,29 @@ const MINING_PLANS_UI = [
     hashrate: "15 PH/s",
     price: 499999,
     duration: 365,
-    dailyProfit: "0.07903 BTC (~$4,742)",
     popular: false,
     color: "#F59E0B",
   },
 ];
+
+function getPlanDailyProfit(
+  plan: (typeof MINING_PLANS_UI)[0],
+  networkStats: BitcoinNetworkStats | null,
+) {
+  if (process.env.NODE_ENV !== "development") {
+    return "Real pool API required";
+  }
+  if (!networkStats) return "Network data unavailable";
+  const hashrate = parseFloat(plan.hashrate);
+  const hashrateTHs = plan.hashrate.includes("PH")
+    ? hashrate * 1000
+    : hashrate;
+  return `${calculateEstimatedMiningProfit(
+    hashrateTHs,
+    1,
+    networkStats,
+  ).toFixed(8)} BTC`;
+}
 
 const PURCHASE_CRYPTOS = [
   {
@@ -1245,6 +1385,7 @@ interface PurchaseModalProps {
   userBalance: number;
   balanceCurrency?: string;
   isDark: boolean;
+  networkStats: BitcoinNetworkStats | null;
   onClose: () => void;
   onSuccess: (msg: string) => void;
 }
@@ -1254,6 +1395,7 @@ function PurchaseModal({
   userBalance,
   balanceCurrency = "USD",
   isDark,
+  networkStats,
   onClose,
   onSuccess,
 }: PurchaseModalProps) {
@@ -1410,7 +1552,8 @@ function PurchaseModal({
             <p
               className={`text-[10px] ${isDark ? "text-gray-400" : "text-gray-500"}`}
             >
-              {plan.hashrate} · {plan.duration} Days · {plan.dailyProfit}/day
+              {plan.hashrate} · {plan.duration} Days ·{" "}
+              {getPlanDailyProfit(plan, networkStats)}/day
             </p>
           </div>
           <button
@@ -1433,7 +1576,7 @@ function PurchaseModal({
                 Total Investment
               </span>
               <span className="text-xl font-bold text-orange-500">
-                ${plan.price.toLocaleString()}
+                ${plan.price.toLocaleString("en-US")}
               </span>
             </div>
           </div>
@@ -1816,6 +1959,9 @@ export default function F2PoolMiningPage() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [calcHashrate, setCalcHashrate] = useState("100");
   const [calcDuration, setCalcDuration] = useState("30");
+  const [networkStats, setNetworkStats] =
+    useState<BitcoinNetworkStats | null>(null);
+  const [networkStatsError, setNetworkStatsError] = useState("");
 
   useEffect(() => {
     const fetchVerificationStatus = async () => {
@@ -1833,6 +1979,22 @@ export default function F2PoolMiningPage() {
     fetchVerificationStatus();
   }, [session?.user?.id]);
 
+  useEffect(() => {
+    const loadNetworkStats = async () => {
+      try {
+        const response = await fetch("/api/mining/network-stats");
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error);
+        setNetworkStats(data);
+      } catch (error: any) {
+        setNetworkStatsError(
+          error.message ?? "Bitcoin network data unavailable",
+        );
+      }
+    };
+    loadNetworkStats();
+  }, []);
+
   // ── Portfolio balance (same source as dashboard) ──
   const { portfolio: portfolioData } = usePortfolio();
   const userBalance = portfolioData?.portfolio?.balance
@@ -1843,6 +2005,7 @@ export default function F2PoolMiningPage() {
 
   // Data state
   const [dashData, setDashData] = useState<DashboardData | null>(null);
+  const [currentTime, setCurrentTime] = useState<number | null>(null);
   const [dashLoading, setDashLoading] = useState(true);
   const [contracts, setContracts] = useState<MiningContract[]>([]);
   const [contractsLoading, setContractsLoading] = useState(false);
@@ -1861,6 +2024,11 @@ export default function F2PoolMiningPage() {
     useState(false);
   const [stats, setStats] = useState<any>(null);
   const [statsLoading, setStatsLoading] = useState(false);
+  const [statsError, setStatsError] = useState("");
+  const [statsRange, setStatsRange] = useState(30);
+  const [referralData, setReferralData] = useState<any>(null);
+  const [referralLoading, setReferralLoading] = useState(false);
+  const [referralError, setReferralError] = useState("");
   const [withdrawals, setWithdrawals] = useState<MiningWithdrawal[]>([]);
   const [withdrawLoading, setWithdrawLoading] = useState(false);
   const [wallets, setWallets] = useState<MiningWallet[]>([]);
@@ -1899,6 +2067,13 @@ export default function F2PoolMiningPage() {
   // Transactions
   const [transactions, setTransactions] = useState<any[]>([]);
   const [txLoading, setTxLoading] = useState(false);
+
+  useEffect(() => {
+    const updateCurrentTime = () => setCurrentTime(Date.now());
+    updateCurrentTime();
+    const interval = setInterval(updateCurrentTime, 60_000);
+    return () => clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     const onEsc = (e: KeyboardEvent) => {
@@ -2095,13 +2270,38 @@ export default function F2PoolMiningPage() {
     setActiveMinerMembersLoading(false);
   }, [isAdmin]);
 
-  const loadStatistics = useCallback(async () => {
+  const loadStatistics = useCallback(async (range = statsRange) => {
     setStatsLoading(true);
+    setStatsError("");
     try {
-      const res = await fetch("/api/mining/statistics");
-      if (res.ok) setStats(await res.json());
-    } catch {}
+      const res = await fetch(`/api/mining/statistics?range=${range}`);
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error ?? "Failed to load mining statistics");
+      }
+      setStats(data);
+    } catch (error: any) {
+      setStats(null);
+      setStatsError(error.message ?? "Failed to load mining statistics");
+    }
     setStatsLoading(false);
+  }, [statsRange]);
+
+  const loadReferral = useCallback(async () => {
+    setReferralLoading(true);
+    setReferralError("");
+    try {
+      const res = await fetch("/api/mining/referral");
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error ?? "Failed to load referral data");
+      }
+      setReferralData(data);
+    } catch (error: any) {
+      setReferralData(null);
+      setReferralError(error.message ?? "Failed to load referral data");
+    }
+    setReferralLoading(false);
   }, []);
 
   const loadWithdrawals = useCallback(async () => {
@@ -2151,7 +2351,8 @@ export default function F2PoolMiningPage() {
     if (activeTab === "earnings" || activeTab === "overview") loadEarnings();
     if (activeTab === "workers") loadWorkers();
     if (activeTab === "workers" && isAdmin) loadActiveMinerMembers();
-    if (activeTab === "statistics") loadStatistics();
+    if (activeTab === "statistics") loadStatistics(statsRange);
+    if (activeTab === "referral") loadReferral();
     if (activeTab === "withdraw") loadWithdrawals();
     if (activeTab === "transactions") loadTransactions();
     if (activeTab === "wallets") loadWallets();
@@ -2162,10 +2363,12 @@ export default function F2PoolMiningPage() {
     loadWorkers,
     loadActiveMinerMembers,
     loadStatistics,
+    loadReferral,
     loadWithdrawals,
     loadTransactions,
     loadWallets,
     isAdmin,
+    statsRange,
   ]);
 
   const handleRefresh = async () => {
@@ -2175,7 +2378,8 @@ export default function F2PoolMiningPage() {
     if (activeTab === "earnings") await loadEarnings();
     if (activeTab === "workers") await loadWorkers();
     if (activeTab === "workers" && isAdmin) await loadActiveMinerMembers();
-    if (activeTab === "statistics") await loadStatistics();
+    if (activeTab === "statistics") await loadStatistics(statsRange);
+    if (activeTab === "referral") await loadReferral();
     if (activeTab === "withdraw") await loadWithdrawals();
     if (activeTab === "transactions") await loadTransactions();
     if (activeTab === "wallets") await loadWallets();
@@ -2294,16 +2498,31 @@ export default function F2PoolMiningPage() {
     } catch {}
   };
 
-  const estimatedEarnings = (
-    (parseFloat(calcHashrate) || 0) *
-    0.00116457 *
-    (parseInt(calcDuration) / 30)
-  ).toFixed(8);
+  const estimatedEarnings = networkStats
+    ? calculateEstimatedMiningProfit(
+        parseFloat(calcHashrate) || 0,
+        parseInt(calcDuration) || 30,
+        networkStats,
+      ).toFixed(8)
+    : "0.00000000";
 
   const navigate = (tab: TabId) => {
     setActiveTab(tab);
     setSidebarOpen(false);
   };
+
+  const chartData = aggregateEarningsByDay(stats?.earningsOverTime ?? []);
+  const chartMax = Math.max(...chartData.map((item) => item.amountUsd), 1);
+  const chartPoints = chartData
+    .map((item, index) => {
+      const x =
+        chartData.length === 1
+          ? 300
+          : 35 + (index * 530) / (chartData.length - 1);
+      const y = 185 - (item.amountUsd / chartMax) * 145;
+      return `${x.toFixed(2)},${y.toFixed(2)}`;
+    })
+    .join(" ");
 
   // ── Render ──
 
@@ -2319,6 +2538,7 @@ export default function F2PoolMiningPage() {
             userBalance={userBalance}
             balanceCurrency={userBalanceCurrency}
             isDark={isDark}
+            networkStats={networkStats}
             onClose={closePurchaseModal}
             onSuccess={onPurchaseSuccess}
           />
@@ -2414,7 +2634,7 @@ export default function F2PoolMiningPage() {
           >
             ≈ $
             {dashData
-              ? Number(dashData.totalEarnedUsd).toLocaleString(undefined, {
+              ? Number(dashData.totalEarnedUsd).toLocaleString("en-US", {
                   maximumFractionDigits: 2,
                 })
               : "0.00"}{" "}
@@ -2911,18 +3131,28 @@ export default function F2PoolMiningPage() {
                           Estimated Earnings
                         </p>
                         <p className="text-lg font-bold text-orange-500">
-                          {estimatedEarnings} BTC
+                          {networkStatsError
+                            ? "Network data unavailable"
+                            : `${estimatedEarnings} BTC`}
                         </p>
                         <p
                           className={`text-[10px] ${isDark ? "text-gray-400" : "text-gray-500"}`}
                         >
                           ≈ $
-                          {(
-                            parseFloat(estimatedEarnings) * 60000
-                          ).toLocaleString(undefined, {
-                            maximumFractionDigits: 2,
-                          })}{" "}
-                          USD
+                          {networkStats
+                            ? `$${(
+                                parseFloat(estimatedEarnings) *
+                                networkStats.btcUsd
+                              ).toLocaleString("en-US", {
+                                maximumFractionDigits: 2,
+                              })} USD`
+                            : "Live BTC price unavailable"}
+                        </p>
+                        <p
+                          className={`text-[9px] mt-1 ${isDark ? "text-gray-500" : "text-gray-400"}`}
+                        >
+                          Live network estimate before transaction fees.
+                          Assumes 0% pool fee and 100% uptime.
                         </p>
                       </div>
                       <button
@@ -2979,7 +3209,7 @@ export default function F2PoolMiningPage() {
                               <td
                                 className={`px-3 py-2 ${isDark ? "text-gray-400" : "text-gray-500"}`}
                               >
-                                {new Date(e.date).toLocaleDateString()}
+                                {new Date(e.date).toLocaleDateString("en-US")}
                               </td>
                               <td
                                 className={`px-3 py-2 font-mono font-medium ${isDark ? "text-white" : "text-gray-900"}`}
@@ -3140,7 +3370,7 @@ export default function F2PoolMiningPage() {
                           />
                         </div>
                         <p className="text-xl font-bold text-orange-500 mt-1">
-                          ${plan.price.toLocaleString()}
+                          ${plan.price.toLocaleString("en-US")}
                         </p>
                         <p
                           className={`text-[10px] mt-0.5 ${isDark ? "text-gray-400" : "text-gray-500"}`}
@@ -3152,7 +3382,10 @@ export default function F2PoolMiningPage() {
                       <div className="relative z-10 space-y-1.5 mb-4">
                         {[
                           { label: "Hashrate", value: plan.hashrate },
-                          { label: "Daily Profit", value: plan.dailyProfit },
+                          {
+                            label: "Daily Profit",
+                            value: getPlanDailyProfit(plan, networkStats),
+                          },
                           { label: "Duration", value: `${plan.duration} days` },
                           { label: "Algorithm", value: "SHA-256" },
                           { label: "Pool Fee", value: "0.0%" },
@@ -3349,7 +3582,7 @@ export default function F2PoolMiningPage() {
                               <td
                                 className={`px-3 py-2 ${isDark ? "text-gray-400" : "text-gray-500"}`}
                               >
-                                {new Date(e.date).toLocaleDateString()}
+                                {new Date(e.date).toLocaleDateString("en-US")}
                               </td>
                               <td
                                 className={`px-3 py-2 ${isDark ? "text-gray-300" : "text-gray-700"}`}
@@ -3552,7 +3785,7 @@ export default function F2PoolMiningPage() {
                               <span
                                 className={`text-xs ${isDark ? "text-gray-400" : "text-gray-500"}`}
                               >
-                                {new Date(e.date).toLocaleDateString()}
+                                {new Date(e.date).toLocaleDateString("en-US")}
                               </span>
                             </div>
                             <span
@@ -3628,7 +3861,7 @@ export default function F2PoolMiningPage() {
                       const end = c.endDate
                         ? new Date(c.endDate).getTime()
                         : start + c.duration * 86400000;
-                      const now = Date.now();
+                      const now = currentTime ?? start;
                       const progress = Math.min(
                         100,
                         Math.max(0, ((now - start) / (end - start)) * 100),
@@ -3638,7 +3871,8 @@ export default function F2PoolMiningPage() {
                         Math.ceil((end - now) / 86400000),
                       );
                       const totalEarned = Number(c.totalEarned);
-                      const earnedUsd = totalEarned * 60000;
+                      const earnedUsd =
+                        totalEarned * (networkStats?.btcUsd ?? 0);
                       const isActive = c.status === "ACTIVE";
 
                       return (
@@ -4188,12 +4422,53 @@ export default function F2PoolMiningPage() {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
               >
-                <h2
-                  className={`text-base font-bold mb-4 ${isDark ? "text-white" : "text-gray-900"}`}
-                >
-                  Mining Statistics
-                </h2>
-                {statsLoading ? (
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+                  <h2
+                    className={`text-base font-bold ${isDark ? "text-white" : "text-gray-900"}`}
+                  >
+                    Mining Statistics
+                  </h2>
+                  <div className="flex items-center gap-1">
+                    {[7, 30, 90].map((range) => (
+                      <button
+                        key={range}
+                        onClick={() => setStatsRange(range)}
+                        className={`px-2.5 py-1 text-[10px] font-semibold rounded-md transition-colors ${
+                          statsRange === range
+                            ? "bg-orange-500 text-white"
+                            : isDark
+                              ? "bg-gray-800 text-gray-300 hover:bg-gray-700"
+                              : "bg-white text-gray-600 hover:bg-gray-100"
+                        }`}
+                      >
+                        {range}D
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {statsError ? (
+                  <InteractiveDepthCard
+                    className={`rounded-xl p-4 border ${isDark ? "bg-gray-800 border-gray-700/60" : "bg-white border-gray-200"} shadow-sm`}
+                    isDark={isDark}
+                    entryY={8}
+                    entryScale={0.995}
+                    lift={4}
+                    tilt={2.3}
+                    hoverScale={1.004}
+                  >
+                    <EmptyState
+                      icon={
+                        <AlertTriangle
+                          size={22}
+                          className="text-red-500"
+                        />
+                      }
+                      title="Unable to load statistics"
+                      desc={statsError}
+                      isDark={isDark}
+                    />
+                  </InteractiveDepthCard>
+                ) : statsLoading ? (
                   <div className="flex items-center justify-center py-16">
                     <RefreshCw
                       size={18}
@@ -4252,6 +4527,184 @@ export default function F2PoolMiningPage() {
                         </InteractiveDepthCard>
                       ))}
                     </div>
+                    {stats?.contractStats?.length ? (
+                      <InteractiveDepthCard
+                        className={`rounded-xl p-4 border ${isDark ? "bg-gray-800 border-gray-700/60" : "bg-white border-gray-200"} shadow-sm`}
+                        isDark={isDark}
+                        entryY={8}
+                        entryScale={0.995}
+                        lift={4}
+                        tilt={2.3}
+                        hoverScale={1.004}
+                        style={{
+                          background: isDark
+                            ? "linear-gradient(150deg, rgba(31,41,55,0.96) 0%, rgba(17,24,39,0.98) 100%)"
+                            : "linear-gradient(150deg, #ffffff 0%, #f8fafc 100%)",
+                        }}
+                      >
+                        <h3
+                          className={`font-semibold text-sm mb-3 ${isDark ? "text-white" : "text-gray-900"}`}
+                        >
+                          Mining Contracts
+                        </h3>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                          {stats.contractStats.map((item: any) => (
+                            <div
+                              key={item.status}
+                              className={`rounded-lg p-2.5 ${isDark ? "bg-gray-700/50" : "bg-gray-50"}`}
+                            >
+                              <p
+                                className={`text-[9px] uppercase tracking-wide ${isDark ? "text-gray-400" : "text-gray-500"}`}
+                              >
+                                {item.status}
+                              </p>
+                              <p
+                                className={`text-sm font-bold ${isDark ? "text-white" : "text-gray-900"}`}
+                              >
+                                {item._count}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </InteractiveDepthCard>
+                    ) : null}
+                    {chartData.length ? (
+                      <InteractiveDepthCard
+                        className={`rounded-xl p-4 border ${isDark ? "bg-gray-800 border-gray-700/60" : "bg-white border-gray-200"} shadow-sm`}
+                        isDark={isDark}
+                        entryY={8}
+                        entryScale={0.995}
+                        lift={4}
+                        tilt={2.3}
+                        hoverScale={1.004}
+                        style={{
+                          background: isDark
+                            ? "linear-gradient(150deg, rgba(31,41,55,0.96) 0%, rgba(17,24,39,0.98) 100%)"
+                            : "linear-gradient(150deg, #ffffff 0%, #f8fafc 100%)",
+                        }}
+                      >
+                        <div className="flex items-center justify-between mb-3">
+                          <h3
+                            className={`font-semibold text-sm ${isDark ? "text-white" : "text-gray-900"}`}
+                          >
+                            Earnings Over Time
+                          </h3>
+                          <span
+                            className={`text-[10px] ${isDark ? "text-gray-400" : "text-gray-500"}`}
+                          >
+                            Last {statsRange} days · USD
+                          </span>
+                        </div>
+                        <div className="w-full overflow-hidden">
+                          <svg
+                            viewBox="0 0 600 220"
+                            className="w-full h-[220px]"
+                            role="img"
+                            aria-label={`Mining earnings over the last ${statsRange} days`}
+                          >
+                            {[40, 76.25, 112.5, 148.75, 185].map((y) => (
+                              <line
+                                key={y}
+                                x1="35"
+                                y1={y}
+                                x2="565"
+                                y2={y}
+                                stroke={isDark ? "#374151" : "#E5E7EB"}
+                                strokeWidth="1"
+                              />
+                            ))}
+                            <polyline
+                              points={chartPoints}
+                              fill="none"
+                              stroke="#F97316"
+                              strokeWidth="3"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                            {chartData.map((item, index) => {
+                              const x =
+                                chartData.length === 1
+                                  ? 300
+                                  : 35 + (index * 530) / (chartData.length - 1);
+                              const y = 185 - (item.amountUsd / chartMax) * 145;
+                              return (
+                                <circle
+                                  key={item.date}
+                                  cx={x}
+                                  cy={y}
+                                  r="4"
+                                  fill="#F97316"
+                                  stroke={isDark ? "#1F2937" : "#FFFFFF"}
+                                  strokeWidth="2"
+                                >
+                                  <title>
+                                    {item.date}: $
+                                    {item.amountUsd.toFixed(2)}
+                                  </title>
+                                </circle>
+                              );
+                            })}
+                            {chartData.length > 0 && (
+                              <>
+                                <text
+                                  x="35"
+                                  y="207"
+                                  fill={isDark ? "#9CA3AF" : "#6B7280"}
+                                  fontSize="10"
+                                >
+                                  {new Date(
+                                    `${chartData[0].date}T00:00:00Z`,
+                                  ).toLocaleDateString("en-US", {
+                                    month: "short",
+                                    day: "numeric",
+                                    timeZone: "UTC",
+                                  })}
+                                </text>
+                                <text
+                                  x="565"
+                                  y="207"
+                                  textAnchor="end"
+                                  fill={isDark ? "#9CA3AF" : "#6B7280"}
+                                  fontSize="10"
+                                >
+                                  {new Date(
+                                    `${chartData[chartData.length - 1].date}T00:00:00Z`,
+                                  ).toLocaleDateString("en-US", {
+                                    month: "short",
+                                    day: "numeric",
+                                    timeZone: "UTC",
+                                  })}
+                                </text>
+                              </>
+                            )}
+                          </svg>
+                        </div>
+                      </InteractiveDepthCard>
+                    ) : (
+                      <InteractiveDepthCard
+                        className={`rounded-xl p-4 border ${isDark ? "bg-gray-800 border-gray-700/60" : "bg-white border-gray-200"} shadow-sm`}
+                        isDark={isDark}
+                        entryY={8}
+                        entryScale={0.995}
+                        lift={4}
+                        tilt={2.3}
+                        hoverScale={1.004}
+                      >
+                        <EmptyState
+                          icon={
+                            <BarChart2
+                              size={22}
+                              className={
+                                isDark ? "text-gray-500" : "text-gray-400"
+                              }
+                            />
+                          }
+                          title="No earnings in this range"
+                          desc={`No mining earnings were recorded in the last ${statsRange} days`}
+                          isDark={isDark}
+                        />
+                      </InteractiveDepthCard>
+                    )}
                     {stats?.earningsByCoin?.length ? (
                       <InteractiveDepthCard
                         className={`rounded-xl p-4 border ${isDark ? "bg-gray-800 border-gray-700/60" : "bg-white border-gray-200"} shadow-sm`}
@@ -4377,9 +4830,7 @@ export default function F2PoolMiningPage() {
                   }}
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-orange-500 flex items-center justify-center flex-shrink-0">
-                      <span className="text-white font-bold text-base">₿</span>
-                    </div>
+                    <CryptoIcon symbol="BTC" size="md" />
                     <div>
                       <p
                         className={`text-[10px] ${isDark ? "text-gray-400" : "text-gray-500"}`}
@@ -4800,7 +5251,9 @@ export default function F2PoolMiningPage() {
                               <td
                                 className={`px-3 py-2 ${isDark ? "text-gray-400" : "text-gray-500"}`}
                               >
-                                {new Date(w.createdAt).toLocaleDateString()}
+                                {new Date(w.createdAt).toLocaleDateString(
+                                  "en-US",
+                                )}
                               </td>
                               <td
                                 className={`px-3 py-2 font-medium ${isDark ? "text-white" : "text-gray-900"}`}
@@ -4981,7 +5434,7 @@ export default function F2PoolMiningPage() {
                               <td
                                 className={`px-3 py-2 ${isDark ? "text-gray-400" : "text-gray-500"}`}
                               >
-                                {new Date(tx.date).toLocaleDateString()}
+                                {new Date(tx.date).toLocaleDateString("en-US")}
                               </td>
                               <td className="px-3 py-2">
                                 <span
@@ -5007,7 +5460,7 @@ export default function F2PoolMiningPage() {
                                 {tx.direction === "IN" ? "+" : "-"}
                                 {tx.type === "EARNING"
                                   ? Number(tx.amount).toFixed(8)
-                                  : `$${Number(tx.amount).toLocaleString()}`}
+                                  : `$${Number(tx.amount).toLocaleString("en-US")}`}
                               </td>
                               <td
                                 className={`px-3 py-2 ${isDark ? "text-gray-300" : "text-gray-700"}`}
@@ -5130,17 +5583,11 @@ export default function F2PoolMiningPage() {
                         Currency
                       </label>
                       <div className="flex gap-2">
-                        <select
+                        <WalletCurrencyDropdown
                           value={newWalletCurrency}
-                          onChange={(e) => setNewWalletCurrency(e.target.value)}
-                          className={`flex-1 rounded-lg px-2.5 py-2 text-xs border focus:outline-none focus:border-orange-500 ${isDark ? "bg-gray-700 border-gray-600 text-white" : "bg-white border-gray-300 text-gray-900"}`}
-                        >
-                          {PURCHASE_CRYPTOS.map((c) => (
-                            <option key={c.id} value={c.symbol}>
-                              {c.symbol} — {c.network ?? c.label}
-                            </option>
-                          ))}
-                        </select>
+                          onChange={setNewWalletCurrency}
+                          isDark={isDark}
+                        />
                         <button
                           type="submit"
                           disabled={walletSaving}
@@ -5246,23 +5693,49 @@ export default function F2PoolMiningPage() {
                 >
                   Referral Program
                 </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+                {referralLoading ? (
+                  <div className="flex items-center justify-center py-16">
+                    <RefreshCw
+                      size={18}
+                      className="animate-spin text-orange-500"
+                    />
+                  </div>
+                ) : referralError ? (
+                  <InteractiveDepthCard
+                    className={`rounded-xl p-4 border ${isDark ? "bg-gray-800 border-gray-700/60" : "bg-white border-gray-200"} shadow-sm`}
+                    isDark={isDark}
+                    entryY={8}
+                    entryScale={0.995}
+                    lift={4}
+                    tilt={2.3}
+                    hoverScale={1.004}
+                  >
+                    <EmptyState
+                      icon={<AlertTriangle size={22} className="text-red-500" />}
+                      title="Unable to load referrals"
+                      desc={referralError}
+                      isDark={isDark}
+                    />
+                  </InteractiveDepthCard>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
                   {[
                     {
                       label: "Your Referrals",
-                      value: "0",
+                      value: String(referralData?.referralCount ?? 0),
                       icon: <Users size={16} className="text-blue-400" />,
                       bg: "bg-blue-500/10",
                     },
                     {
                       label: "Referral Earnings",
-                      value: "0.00 BTC",
+                      value: `${Number(referralData?.commissionAmount ?? 0).toFixed(8)} BTC`,
                       icon: <DollarSign size={16} className="text-green-400" />,
                       bg: "bg-green-500/10",
                     },
                     {
                       label: "Commission Rate",
-                      value: "5%",
+                      value: `${referralData?.commissionRate ?? 5}%`,
                       icon: (
                         <TrendingUp size={16} className="text-orange-400" />
                       ),
@@ -5300,8 +5773,8 @@ export default function F2PoolMiningPage() {
                       </p>
                     </InteractiveDepthCard>
                   ))}
-                </div>
-                <InteractiveDepthCard
+                    </div>
+                    <InteractiveDepthCard
                   className={`rounded-xl p-4 border ${isDark ? "bg-gray-800 border-gray-700/60" : "bg-white border-gray-200"} shadow-sm`}
                   isDark={isDark}
                   entryY={8}
@@ -5325,11 +5798,11 @@ export default function F2PoolMiningPage() {
                   >
                     <input
                       readOnly
-                      value={`https://m4capital.com/ref/${session?.user?.id?.slice(0, 8) ?? "xxxxxx"}`}
+                      value={referralData?.referralUrl ?? "Loading referral link..."}
                       className={`flex-1 text-xs font-mono bg-transparent focus:outline-none ${isDark ? "text-gray-300" : "text-gray-700"}`}
                     />
                     <CopyButton
-                      text={`https://m4capital.com/ref/${session?.user?.id?.slice(0, 8) ?? "xxxxxx"}`}
+                      text={referralData?.referralUrl ?? ""}
                     />
                   </div>
                   <p
@@ -5338,7 +5811,80 @@ export default function F2PoolMiningPage() {
                     Earn 5% commission on all mining earnings of your referred
                     users.
                   </p>
-                </InteractiveDepthCard>
+                    </InteractiveDepthCard>
+                    <InteractiveDepthCard
+                      className={`rounded-xl p-4 border mt-4 ${isDark ? "bg-gray-800 border-gray-700/60" : "bg-white border-gray-200"} shadow-sm`}
+                      isDark={isDark}
+                      entryY={8}
+                      entryScale={0.995}
+                      lift={4}
+                      tilt={2.3}
+                      hoverScale={1.004}
+                      style={{
+                        background: isDark
+                          ? "linear-gradient(150deg, rgba(31,41,55,0.96) 0%, rgba(17,24,39,0.98) 100%)"
+                          : "linear-gradient(150deg, #ffffff 0%, #f8fafc 100%)",
+                      }}
+                    >
+                      <h3
+                        className={`font-semibold text-sm mb-3 ${isDark ? "text-white" : "text-gray-900"}`}
+                      >
+                        Referred Users
+                      </h3>
+                      {referralData?.referrals?.length ? (
+                        <div className="space-y-2">
+                          {referralData.referrals.map((referral: any) => (
+                            <div
+                              key={referral.id}
+                              className={`rounded-lg p-3 border ${isDark ? "bg-gray-700/40 border-gray-600" : "bg-gray-50 border-gray-200"}`}
+                            >
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                  <p
+                                    className={`text-xs font-semibold truncate ${isDark ? "text-white" : "text-gray-900"}`}
+                                  >
+                                    {referral.name || "Unnamed User"}
+                                  </p>
+                                  <p
+                                    className={`text-[10px] truncate ${isDark ? "text-gray-400" : "text-gray-500"}`}
+                                  >
+                                    {referral.email || "No email"}
+                                  </p>
+                                </div>
+                                <span
+                                  className={`text-[10px] flex-shrink-0 ${isDark ? "text-gray-400" : "text-gray-500"}`}
+                                >
+                                  {new Date(
+                                    referral.createdAt,
+                                  ).toLocaleDateString("en-US")}
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between mt-2 text-[10px]">
+                                <span
+                                  className={isDark ? "text-gray-400" : "text-gray-500"}
+                                >
+                                  Active contracts: {referral.activeContracts}
+                                </span>
+                                <span
+                                  className={`font-medium ${isDark ? "text-green-300" : "text-green-700"}`}
+                                >
+                                  {Number(referral.contractEarned).toFixed(8)} BTC
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <EmptyState
+                          icon={<Users size={22} className="text-gray-400" />}
+                          title="No referred users yet"
+                          desc="Share your referral link to invite users"
+                          isDark={isDark}
+                        />
+                      )}
+                    </InteractiveDepthCard>
+                  </>
+                )}
               </motion.div>
             )}
 

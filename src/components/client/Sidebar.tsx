@@ -64,7 +64,7 @@ const Sidebar = () => {
     { icon: <Briefcase size={18} />, name: "Dashboard", href: "/dashboard" },
     { icon: <TrendingUp size={18} />, name: "Traderoom", href: "/traderoom" },
     { icon: <Users size={18} />, name: "CopyTrading", href: "/copy-trading" },
-    { icon: <Cpu size={18} />, name: "F2 Pool Mining", href: "/f2pool-mining" },
+    { icon: <Cpu size={18} />, name: "Mining Pool", href: "/f2pool-mining" },
     { icon: <Settings size={18} />, name: "Settings", href: "/settings" },
   ];
 

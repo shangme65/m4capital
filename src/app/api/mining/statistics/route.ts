@@ -12,7 +12,11 @@ export async function GET(request: Request) {
     const userId = session.user.id;
 
     const { searchParams } = new URL(request.url);
-    const range = parseInt(searchParams.get("range") ?? "30");
+    const requestedRange = Number.parseInt(
+      searchParams.get("range") ?? "30",
+      10,
+    );
+    const range = [7, 30, 90].includes(requestedRange) ? requestedRange : 30;
 
     const since = new Date();
     since.setDate(since.getDate() - range);
@@ -52,12 +56,39 @@ export async function GET(request: Request) {
       _count: true,
     });
 
-    // Best day
-    const bestDay = await prisma.miningEarning.findFirst({
+    const contractTotals = await prisma.miningContract.aggregate({
       where: { userId },
-      orderBy: { amountUsd: "desc" },
+      _sum: { totalEarned: true },
+    });
+    const contractTotalEarned = Number(
+      contractTotals._sum.totalEarned ?? 0,
+    );
+    const earningTotal = Number(allTimeTotals._sum.amount ?? 0);
+
+    // Best day (aggregate all earnings for each calendar day)
+    const allTimeEarnings = await prisma.miningEarning.findMany({
+      where: { userId },
       select: { date: true, amount: true, amountUsd: true, currency: true },
     });
+    const earningsByDay = new Map<
+      string,
+      { date: Date; amount: number; amountUsd: number; currency: string }
+    >();
+    allTimeEarnings.forEach((earning) => {
+      const dayKey = earning.date.toISOString().slice(0, 10);
+      const existing = earningsByDay.get(dayKey);
+      const amount = Number(earning.amount);
+      const amountUsd = Number(earning.amountUsd ?? 0);
+      earningsByDay.set(dayKey, {
+        date: existing?.date ?? earning.date,
+        amount: (existing?.amount ?? 0) + amount,
+        amountUsd: (existing?.amountUsd ?? 0) + amountUsd,
+        currency: existing?.currency ?? earning.currency,
+      });
+    });
+    const bestDay = [...earningsByDay.values()].sort(
+      (a, b) => b.amountUsd - a.amountUsd,
+    )[0] ?? null;
 
     return NextResponse.json({
       earningsOverTime,
@@ -65,7 +96,8 @@ export async function GET(request: Request) {
       contractStats,
       withdrawalStats,
       allTimeTotals: {
-        amount: allTimeTotals._sum.amount ?? 0,
+        amount:
+          contractTotalEarned > 0 ? contractTotalEarned : earningTotal,
         amountUsd: allTimeTotals._sum.amountUsd ?? 0,
         count: allTimeTotals._count,
       },

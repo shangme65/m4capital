@@ -571,12 +571,16 @@ model User {
   twoFactorLoginCode     String?            // Stores CODE:TIMESTAMP for email 2FA during login
   transferPin            String?
   accountNumber          String?            @unique
+  referralCode           String?            @unique
+  referredById           String?
   phoneNumber            String?
   phoneVerified          Boolean            @default(false)
   phoneVerifiedAt        DateTime?
   hasClaimedFirstDepositBonus Boolean       @default(false)
   lastSeenAt             DateTime?          // Tracks real-time presence; updated by client heartbeat
   Account                Account[]
+  ReferredBy             User?              @relation("UserReferrals", fields: [referredById], references: [id], onDelete: SetNull)
+  Referrals              User[]             @relation("UserReferrals")
   BitcoinDeposit         BitcoinDeposit[]
   CopyTrading            CopyTrading[]
   CopyTradeExecution     CopyTradeExecution[]
