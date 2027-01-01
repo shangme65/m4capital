@@ -14,8 +14,7 @@ export async function GET(request: Request) {
     const range = searchParams.get("range") ?? "30"; // 7, 30, 90 days
     const days = Math.min(Math.max(parseInt(range) || 30, 1), 365);
 
-    const since = new Date();
-    since.setDate(since.getDate() - days);
+    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
     const earnings = await prisma.miningEarning.findMany({
       where: { userId: session.user.id, date: { gte: since } },

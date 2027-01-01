@@ -31,7 +31,6 @@ import {
   Home,
   Gift,
   Menu,
-  HelpCircle,
   Trash2,
   ExternalLink,
   Copy,
@@ -50,6 +49,8 @@ import { CryptoIcon } from "@/components/icons/CryptoIcon";
 import { useCurrency } from "@/contexts/CurrencyContext";
 import { usePortfolio } from "@/lib/usePortfolio";
 import { VscVerifiedFilled } from "react-icons/vsc";
+import ThemeLogo from "@/components/client/ThemeLogo";
+import { useNotifications } from "@/contexts/NotificationContext";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -1788,6 +1789,7 @@ function PurchaseModal({
 
 export default function F2PoolMiningPage() {
   const { data: session } = useSession();
+  const { refetchNotifications } = useNotifications();
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
   const isAdmin =
@@ -1810,9 +1812,26 @@ export default function F2PoolMiningPage() {
 
   const [activeTab, setActiveTab] = useState<TabId>("dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isVerified, setIsVerified] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [calcHashrate, setCalcHashrate] = useState("100");
   const [calcDuration, setCalcDuration] = useState("30");
+
+  useEffect(() => {
+    const fetchVerificationStatus = async () => {
+      if (!session?.user?.id) return;
+      try {
+        const response = await fetch("/api/user/verification-status");
+        if (response.ok) {
+          const data = await response.json();
+          setIsVerified(data.isVerified || false);
+        }
+      } catch (error) {
+        console.error("Failed to fetch verification status:", error);
+      }
+    };
+    fetchVerificationStatus();
+  }, [session?.user?.id]);
 
   // ── Portfolio balance (same source as dashboard) ──
   const { portfolio: portfolioData } = usePortfolio();
@@ -1830,6 +1849,7 @@ export default function F2PoolMiningPage() {
   const [earnings, setEarnings] = useState<MiningEarning[]>([]);
   const [earningsLoading, setEarningsLoading] = useState(false);
   const [earningsRange, setEarningsRange] = useState("30");
+  const [earningsError, setEarningsError] = useState("");
   const [workers, setWorkers] = useState<any[]>([]);
   const [workersLoading, setWorkersLoading] = useState(false);
   const [workerOnline, setWorkerOnline] = useState(0);
@@ -2031,13 +2051,18 @@ export default function F2PoolMiningPage() {
   const loadEarnings = useCallback(
     async (range = earningsRange) => {
       setEarningsLoading(true);
+      setEarningsError("");
       try {
         const res = await fetch(`/api/mining/earnings?range=${range}`);
-        if (res.ok) {
-          const d = await res.json();
-          setEarnings(d.earnings ?? []);
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error ?? "Failed to load earnings history");
         }
-      } catch {}
+        setEarnings(data.earnings ?? []);
+      } catch (error: any) {
+        setEarnings([]);
+        setEarningsError(error.message ?? "Failed to load earnings history");
+      }
       setEarningsLoading(false);
     },
     [earningsRange],
@@ -2173,7 +2198,32 @@ export default function F2PoolMiningPage() {
   const onPurchaseSuccess = async (msg: string) => {
     setPlanSuccess(msg);
     setSelectedPlanForPurchase(null);
+    await refetchNotifications();
     await loadDashboard();
+
+    if (
+      typeof window !== "undefined" &&
+      "Notification" in window &&
+      Notification.permission === "granted"
+    ) {
+      try {
+        const browserNotification = new Notification(
+          "Mining Contract Activated",
+          {
+            body: msg,
+            icon: "/m4capitallogo1.png",
+            badge: "/icons/icon-72x72.png",
+            tag: `m4capital-mining-${Date.now()}`,
+          },
+        );
+        browserNotification.onclick = () => {
+          window.focus();
+          browserNotification.close();
+        };
+      } catch (error) {
+        console.error("Failed to show browser notification:", error);
+      }
+    }
   };
 
   const handleWithdraw = async (e: React.FormEvent) => {
@@ -2290,42 +2340,78 @@ export default function F2PoolMiningPage() {
 
       {/* ══ LEFT SIDEBAR ══ */}
       <aside
-        className={`fixed top-16 left-0 h-[calc(100vh-4rem)] w-52 z-30 flex flex-col bg-[#0A1628] border-r border-white/5 transition-transform duration-300 ease-in-out ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0 lg:static lg:z-auto lg:flex-shrink-0 lg:top-0 lg:h-full`}
+        className={`fixed top-0 left-0 h-screen w-60 z-[145] flex flex-col border-r transition-transform duration-300 ease-in-out ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0 lg:static lg:z-auto lg:flex-shrink-0 lg:top-0 lg:h-full lg:w-52 ${isDark ? "bg-gray-800 border-gray-700 text-white" : "bg-white border-gray-200 text-gray-900"}`}
       >
-        {/* Logo */}
-        <div className="px-3 py-3 border-b border-white/10 flex-shrink-0">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-orange-500 flex items-center justify-center flex-shrink-0">
-              <span className="text-white font-black text-xs">F2</span>
+        {/* M4Capital logo and signed-in user */}
+        <div
+          className={`px-4 py-4 border-b flex-shrink-0 ${isDark ? "border-gray-700" : "border-gray-200"}`}
+        >
+          <Link href="/" className="block mb-4">
+            <ThemeLogo
+              width={100}
+              height={34}
+              className="object-contain"
+              priority
+            />
+          </Link>
+          {session?.user?.name && (
+            <div>
+              <div className="flex items-center gap-2">
+                {session.user.image ? (
+                  <img
+                    src={session.user.image}
+                    alt={session.user.name || "User"}
+                    className="w-8 h-8 rounded-full object-cover flex-shrink-0"
+                  />
+                ) : (
+                  <div className="w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center text-sm font-bold text-white bg-gradient-to-br from-orange-500 to-orange-600">
+                    {(session.user.name || "U")
+                      .split(" ")
+                      .slice(0, 2)
+                      .map((part) => part[0])
+                      .join("")
+                      .toUpperCase()}
+                  </div>
+                )}
+                <span
+                  className={`text-sm font-semibold truncate ${isDark ? "text-white" : "text-gray-900"}`}
+                >
+                  {session.user.name}
+                </span>
+                {isVerified && (
+                  <VscVerifiedFilled
+                    className="text-green-500 flex-shrink-0"
+                    size={15}
+                  />
+                )}
+              </div>
             </div>
-            <div className="min-w-0">
-              <p className="text-white font-bold text-[11px] leading-tight tracking-wide truncate">
-                F2 POOL MINING
-              </p>
-              <p className="text-gray-500 text-[9px] mt-0.5">
-                Mine Today, Secure Tomorrow
-              </p>
-            </div>
-          </div>
+          )}
         </div>
 
         {/* Wallet Balance */}
-        <div className="px-3 py-2.5 border-b border-white/10 flex-shrink-0">
-          <p className="text-gray-500 text-[8px] uppercase tracking-widest font-medium mb-1.5">
+        <div
+          className={`px-3 py-2.5 border-b flex-shrink-0 ${isDark ? "border-gray-700" : "border-gray-200"}`}
+        >
+          <p
+            className={`text-[9px] uppercase tracking-widest font-medium mb-1.5 ${isDark ? "text-gray-400" : "text-gray-500"}`}
+          >
             MINING WALLET
           </p>
           <div className="flex items-center gap-1.5 mb-0.5">
-            <div className="w-6 h-6 rounded-full bg-orange-500 flex items-center justify-center flex-shrink-0">
-              <span className="text-white font-bold text-[10px]">₿</span>
-            </div>
-            <span className="text-white font-bold text-xs tabular-nums truncate">
+            <CryptoIcon symbol="BTC" size="sm" />
+            <span
+              className={`font-bold text-sm tabular-nums truncate ${isDark ? "text-white" : "text-gray-900"}`}
+            >
               {dashData
                 ? Number(dashData.totalEarned).toFixed(8)
                 : "0.00000000"}{" "}
               BTC
             </span>
           </div>
-          <p className="text-gray-500 text-[10px] mb-2">
+          <p
+            className={`text-xs mb-2 ${isDark ? "text-gray-400" : "text-gray-500"}`}
+          >
             ≈ $
             {dashData
               ? Number(dashData.totalEarnedUsd).toLocaleString(undefined, {
@@ -2337,13 +2423,13 @@ export default function F2PoolMiningPage() {
           <div className="flex gap-1.5">
             <button
               onClick={() => navigate("plans")}
-              className="flex-1 py-1 bg-orange-500 hover:bg-orange-600 text-white text-[10px] font-bold rounded-md transition-colors"
+              className="flex-1 py-1 bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold rounded-md transition-colors"
             >
               Buy
             </button>
             <button
               onClick={() => navigate("withdraw")}
-              className="flex-1 py-1 border border-gray-600 hover:bg-white/5 text-white text-[10px] font-bold rounded-md transition-colors"
+              className={`flex-1 py-1 border text-xs font-bold rounded-md transition-colors ${isDark ? "border-gray-600 hover:bg-gray-700 text-white" : "border-gray-300 hover:bg-gray-100 text-gray-700"}`}
             >
               Withdraw
             </button>
@@ -2351,10 +2437,10 @@ export default function F2PoolMiningPage() {
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto py-1.5 px-1.5 space-y-0.5">
+        <nav className="flex-1 overflow-y-auto scrollbar-hide py-1.5 px-1.5 space-y-0.5">
           <Link
             href="/dashboard"
-            className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 transition-all text-[11px] group w-full"
+            className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-all text-xs group w-full ${isDark ? "text-gray-300 hover:text-white hover:bg-gray-700" : "text-gray-600 hover:text-gray-900 hover:bg-gray-100"}`}
           >
             <Home
               size={13}
@@ -2368,7 +2454,7 @@ export default function F2PoolMiningPage() {
               <button
                 key={item.id}
                 onClick={() => navigate(item.id)}
-                className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-all text-[11px] ${isActive ? "bg-orange-500 text-white shadow-sm" : "text-gray-400 hover:text-white hover:bg-white/5"}`}
+                className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-all text-xs ${isActive ? "bg-orange-500 text-white shadow-sm" : isDark ? "text-gray-300 hover:text-white hover:bg-gray-700" : "text-gray-600 hover:text-gray-900 hover:bg-gray-100"}`}
               >
                 <span
                   className={`flex-shrink-0 ${isActive ? "text-white" : "text-gray-500"}`}
@@ -2379,29 +2465,19 @@ export default function F2PoolMiningPage() {
               </button>
             );
           })}
-          <button
-            onClick={() => signOut({ callbackUrl: "/" })}
-            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-gray-400 hover:text-red-400 hover:bg-red-500/5 transition-all text-[11px] mt-1"
-          >
-            <LogOut size={13} className="flex-shrink-0" />
-            Logout
-          </button>
         </nav>
 
-        {/* Help */}
-        <div className="p-2 flex-shrink-0 border-t border-white/5">
-          <div className="bg-[#112040] rounded-lg p-2.5 border border-white/5 text-center">
-            <div className="w-7 h-7 rounded-full bg-orange-500/10 border border-orange-500/20 flex items-center justify-center mx-auto mb-1.5">
-              <HelpCircle size={13} className="text-orange-400" />
-            </div>
-            <p className="text-white text-[10px] font-bold mb-0.5">
-              Need Help?
-            </p>
-            <p className="text-gray-500 text-[9px] mb-1.5">Support 24/7</p>
-            <button className="w-full py-1 rounded-md border border-orange-500/40 text-orange-400 text-[9px] font-semibold hover:bg-orange-500/10 transition-colors">
-              Contact Support
-            </button>
-          </div>
+        {/* Logout */}
+        <div
+          className={`p-3 flex-shrink-0 border-t ${isDark ? "border-gray-700" : "border-gray-200"}`}
+        >
+          <button
+            onClick={() => signOut({ callbackUrl: "/" })}
+            className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-all text-xs ${isDark ? "text-red-400 hover:text-red-300 hover:bg-red-500/10" : "text-red-600 hover:text-red-700 hover:bg-red-50"}`}
+          >
+            <LogOut size={13} className="flex-shrink-0" />
+            Log out
+          </button>
         </div>
       </aside>
 
@@ -3232,6 +3308,18 @@ export default function F2PoolMiningPage() {
                         className="animate-spin text-orange-500"
                       />
                     </div>
+                  ) : earningsError ? (
+                    <EmptyState
+                      icon={
+                        <AlertTriangle
+                          size={22}
+                          className="text-red-500"
+                        />
+                      }
+                      title="Unable to load earnings"
+                      desc={earningsError}
+                      isDark={isDark}
+                    />
                   ) : earnings.length ? (
                     <div className="overflow-x-auto">
                       <table className="w-full">
@@ -3295,7 +3383,7 @@ export default function F2PoolMiningPage() {
                         />
                       }
                       title="No earnings records"
-                      desc="Start mining to see your earnings history here"
+                      desc="Daily mining profit appears here after 24 hours from contract activation"
                       isDark={isDark}
                     />
                   )}

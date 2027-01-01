@@ -18,14 +18,11 @@ const DAILY_PROFIT_BTC: Record<string, number> = {
   Enterprise: 0.07903,
 };
 
-// Approximate USD value per BTC for notification display
-const BTC_USD_APPROX = 60000;
-
 /**
  * GET /api/cron/process-mining-earnings
  *
- * Runs once per day. For every ACTIVE mining contract it:
- *  1. Skips if today's earning has already been recorded (idempotent).
+ * Runs hourly. For every ACTIVE mining contract it:
+ *  1. Credits only after a full 24-hour earning window has elapsed.
  *  2. Creates a MiningEarning record.
  *  3. Increments totalEarned on the contract.
  *  4. Sends a notification to the user.
@@ -89,27 +86,26 @@ export async function GET(request: NextRequest) {
     `📋 [Mining Cron] Processing ${activeContracts.length} active contracts`,
   );
 
-  // Build the start/end window for "today" (UTC calendar day)
-  const todayStart = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
-  );
-  const todayEnd = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000);
-
   let credited = 0;
   let skipped = 0;
   const errors: string[] = [];
 
   for (const contract of activeContracts) {
     try {
-      // ── Idempotency: skip if today's earning already exists ─────────────
-      const alreadyRecorded = await prisma.miningEarning.findFirst({
+      // ── 24-hour accrual: credit only after one full earning window ─────
+      const latestEarning = await prisma.miningEarning.findFirst({
         where: {
           contractId: contract.id,
-          date: { gte: todayStart, lt: todayEnd },
         },
+        orderBy: { date: "desc" },
       });
 
-      if (alreadyRecorded) {
+      const lastCreditAt = latestEarning?.date ?? contract.startDate;
+      const nextCreditAt = new Date(
+        lastCreditAt.getTime() + 24 * 60 * 60 * 1000,
+      );
+
+      if (now < nextCreditAt) {
         skipped++;
         continue;
       }
@@ -125,7 +121,24 @@ export async function GET(request: NextRequest) {
         continue;
       }
 
-      const approxUsd = dailyBtc * BTC_USD_APPROX;
+      let approxUsd: number | null = null;
+      try {
+        const btcPriceResponse = await fetch(
+          "https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT",
+        );
+        if (btcPriceResponse.ok) {
+          const btcPrice = await btcPriceResponse.json();
+          const btcUsd = Number(btcPrice.price);
+          if (Number.isFinite(btcUsd) && btcUsd > 0) {
+            approxUsd = dailyBtc * btcUsd;
+          }
+        }
+      } catch (error) {
+        console.warn(
+          "[Mining Cron] BTC price lookup failed; storing BTC earnings without USD value",
+          error,
+        );
+      }
 
       // ── Create earning + update totalEarned atomically ───────────────────
       await prisma.$transaction([
@@ -155,9 +168,9 @@ export async function GET(request: NextRequest) {
           userId: contract.userId,
           type: "SUCCESS",
           title: "Mining Earnings Credited",
-          message: `You earned ${dailyBtc.toFixed(5)} BTC (~$${approxUsd.toLocaleString("en-US", { maximumFractionDigits: 0 })}) from your ${contract.planName} mining contract today.`,
-          amount: approxUsd,
-          asset: "USD",
+          message: `You earned ${dailyBtc.toFixed(5)} BTC${approxUsd ? ` (~$${approxUsd.toLocaleString("en-US", { maximumFractionDigits: 0 })})` : ""} from your ${contract.planName} mining contract.`,
+          amount: approxUsd ?? dailyBtc,
+          asset: approxUsd ? "USD" : "BTC",
         },
       });
 

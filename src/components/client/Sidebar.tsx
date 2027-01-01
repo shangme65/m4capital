@@ -195,11 +195,6 @@ const Sidebar = () => {
                       />
                     )}
                   </div>
-                  <p
-                    className={`text-xs truncate mt-1 ml-8 ${isDark ? "text-gray-400" : "text-gray-500"}`}
-                  >
-                    {session.user.email}
-                  </p>
                   {!isVerified && (
                     <Link
                       href="/settings?tab=verification"

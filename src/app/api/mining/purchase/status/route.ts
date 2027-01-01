@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { nowPayments } from "@/lib/nowpayments";
 import { generateId } from "@/lib/generate-id";
 import { MINING_PLANS } from "../route";
+import { sendMiningContractNotifications } from "@/lib/mining-purchase-notifications";
 
 // GET /api/mining/purchase/status?contractId=xxx
 // Polls NowPayments to see if payment was received and activates the contract
@@ -69,6 +70,7 @@ export async function GET(request: Request) {
           where: { id: contractId },
           data: {
             status: "ACTIVE",
+            startDate: new Date(),
             endDate: new Date(
               Date.now() +
                 (plan?.duration ?? contract.duration) * 24 * 60 * 60 * 1000,
@@ -85,6 +87,14 @@ export async function GET(request: Request) {
             title: "Mining Contract Activated",
             message: `Your ${contract.planName} mining contract is now active! Payment confirmed.`,
           },
+        });
+
+        await sendMiningContractNotifications({
+          userId: session.user.id,
+          planName: contract.planName,
+          hashRate: contract.hashrate,
+          price: Number(contract.price),
+          paymentConfirmed: true,
         });
 
         return NextResponse.json({ status: "ACTIVE", contract: activated });

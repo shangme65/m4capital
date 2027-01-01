@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { nowPayments } from "@/lib/nowpayments";
 import { generateId } from "@/lib/generate-id";
+import { sendMiningContractNotifications } from "@/lib/mining-purchase-notifications";
 
 // ─── Plan Definitions ────────────────────────────────────────────────────────
 
@@ -189,6 +190,13 @@ export async function POST(request: Request) {
           amount: plan.price,
           asset: "USD",
         },
+      });
+
+      await sendMiningContractNotifications({
+        userId,
+        planName: plan.name,
+        hashRate: plan.hashrate,
+        price: plan.price,
       });
 
       return NextResponse.json({
