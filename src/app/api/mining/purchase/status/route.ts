@@ -42,9 +42,19 @@ export async function GET(request: Request) {
       return NextResponse.json({ status: "ACTIVE", contract });
     }
 
-    // Check NowPayments status if paymentId provided
-    if (paymentId) {
+    // Check NowPayments status if paymentId provided. An expired contract has
+    // had its paid time already, so its payment can't start it again.
+    if (paymentId && contract.status !== "EXPIRED") {
       const payment = await nowPayments.getPaymentStatus(paymentId);
+
+      // Without this, one payment could activate any number of contracts
+      if (payment.order_id !== contract.id) {
+        return NextResponse.json(
+          { error: "Payment does not belong to this contract" },
+          { status: 400 },
+        );
+      }
+
       const confirmedStatuses = ["confirmed", "finished", "partially_paid"];
       const waitingStatuses = ["waiting", "confirming", "sending"];
 

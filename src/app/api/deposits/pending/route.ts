@@ -84,6 +84,7 @@ export async function GET(request: NextRequest) {
           id: {
             in: expiredDeposits.map((d) => d.id),
           },
+          status: "PENDING", // May have been credited since it was read
         },
         data: {
           status: "FAILED",

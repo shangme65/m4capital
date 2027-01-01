@@ -42,13 +42,19 @@ export async function POST(req: NextRequest) {
       const isComplete = newConfirmations >= 6;
 
       // Update deposit confirmations
-      await prisma.deposit.update({
-        where: { id: deposit.id },
+      const claimed = await prisma.deposit.updateMany({
+        where: {
+          id: deposit.id,
+          status: "PENDING",
+          confirmations: deposit.confirmations,
+        },
         data: {
           confirmations: newConfirmations,
           status: isComplete ? "COMPLETED" : "PENDING",
         },
       });
+      // Another request has handled it since it was read
+      if (claimed.count !== 1) continue;
 
       // Update notification
       const existingNotification = await prisma.notification.findFirst({

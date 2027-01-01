@@ -173,13 +173,15 @@ async function completeDeposit(deposit: any, metadata: any) {
     const amount = Number(deposit.amount);
 
     // Update deposit status
-    await prisma.deposit.update({
-      where: { id: deposit.id },
+    const claimed = await prisma.deposit.updateMany({
+      where: { id: deposit.id, status: { not: "COMPLETED" } },
       data: {
         status: "COMPLETED",
         confirmations: 6,
       },
     });
+    // Another request has completed and credited it
+    if (claimed.count !== 1) return;
 
     // Credit the account
     const portfolio = await prisma.portfolio.findUnique({
