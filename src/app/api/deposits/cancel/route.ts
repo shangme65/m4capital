@@ -69,13 +69,19 @@ export async function POST(req: NextRequest) {
     }
 
     // Update deposit status to CANCELLED
-    const updatedDeposit = await prisma.deposit.update({
-      where: { id: depositId },
-      data: {
-        status: "CANCELLED",
-        updatedAt: new Date(),
-      },
+    const updatedAt = new Date();
+    const cancelled = await prisma.deposit.updateMany({
+      where: { id: depositId, status: "PENDING" },
+      data: { status: "CANCELLED", updatedAt },
     });
+    if (cancelled.count !== 1) {
+      // It was paid or failed in the meantime
+      return NextResponse.json(
+        { success: false, error: "This deposit can no longer be cancelled" },
+        { status: 400 }
+      );
+    }
+    const updatedDeposit = { ...deposit, status: "CANCELLED", updatedAt };
 
     // Create notification for the user
     await prisma.notification.create({

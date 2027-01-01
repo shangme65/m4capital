@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { nowPayments } from "@/lib/nowpayments";
+import { creditDeposit } from "@/lib/credit-deposit";
 
 export const dynamic = "force-dynamic";
 
@@ -131,8 +132,8 @@ export async function GET(
       console.log(`❌ Deposit ${depositId} confirmed as expired, marking as FAILED`);
       
       // Update to FAILED status
-      await prisma.deposit.update({
-        where: { id: depositId },
+      await prisma.deposit.updateMany({
+        where: { id: depositId, status: "PENDING" },
         data: {
           status: "FAILED",
           paymentStatus: "expired",
@@ -185,111 +186,11 @@ export async function GET(
           console.log(`🔄 RECOVERY: NowPayments says ${nowPaymentsStatus.payment_status} but local status is ${deposit.status}`);
           console.log(`💰 Processing payment completion via status check...`);
           
-          // Check if deposit has a userId
-          if (!deposit.userId) {
-            console.error("Deposit has no userId, cannot credit");
-          } else {
-            // Get user with portfolio
-            const user = await prisma.user.findUnique({
-              where: { id: deposit.userId },
-              include: { Portfolio: true },
-            });
-          
-          if (user) {
-            const depositCurrency = deposit.currency || "USD";
-            let depositAmount = parseFloat(deposit.amount.toString());
-            const userPreferredCurrency = user.preferredCurrency || "USD";
-            
-            // Convert deposit amount to user's preferred currency if different
-            if (depositCurrency !== userPreferredCurrency) {
-              try {
-                const ratesResponse = await fetch(
-                  `https://api.frankfurter.app/latest?from=${depositCurrency}&to=${userPreferredCurrency}`
-                );
-                if (ratesResponse.ok) {
-                  const ratesData = await ratesResponse.json();
-                  const rate = ratesData.rates[userPreferredCurrency];
-                  if (rate) {
-                    depositAmount = depositAmount * rate;
-                    console.log(`💱 Converted ${deposit.amount} ${depositCurrency} to ${depositAmount.toFixed(2)} ${userPreferredCurrency}`);
-                  }
-                }
-              } catch (conversionError) {
-                console.error("Currency conversion error:", conversionError);
-              }
-            }
-            
-            // Ensure portfolio exists
-            let portfolio = user.Portfolio;
-            if (!portfolio) {
-              const { generateId } = await import("@/lib/generate-id");
-              portfolio = await prisma.portfolio.create({
-                data: {
-                  id: generateId(),
-                  userId: user.id,
-                  balance: 0,
-                  traderoomBalance: 0,
-                  assets: [],
-                },
-              });
-            }
-            
-            // Credit based on target asset type
-            if (deposit.targetAsset === "TRADEROOM") {
-              await prisma.portfolio.update({
-                where: { id: portfolio.id },
-                data: {
-                  traderoomBalance: {
-                    increment: depositAmount,
-                  },
-                },
-              });
-              console.log(`✅ Credited ${depositAmount} to traderoom balance`);
-            } else {
-              await prisma.portfolio.update({
-                where: { id: portfolio.id },
-                data: {
-                  balance: {
-                    increment: depositAmount,
-                  },
-                  balanceCurrency: userPreferredCurrency,
-                },
-              });
-              console.log(`✅ Credited ${depositAmount} to main balance`);
-            }
-            
-            // Update deposit status
-            await prisma.deposit.update({
-              where: { id: depositId },
-              data: {
-                status: "COMPLETED",
-                paymentStatus: nowPaymentsStatus.payment_status,
-                confirmations: 6,
-              },
-            });
-            
-            // Create notification
-            const { generateId } = await import("@/lib/generate-id");
-            const { getCurrencySymbol } = await import("@/lib/currencies");
-            const currSym = getCurrencySymbol(userPreferredCurrency);
-            
-            await prisma.notification.create({
-              data: {
-                id: generateId(),
-                userId: user.id,
-                type: "DEPOSIT",
-                title: `${deposit.cryptoCurrency || "BTC"} Deposit Confirmed!`,
-                message: `Your deposit of ${currSym}${depositAmount.toFixed(2)} has been confirmed and credited to your ${deposit.targetAsset === "TRADEROOM" ? "traderoom" : ""} account.`,
-                amount: Math.round(depositAmount * 100) / 100,
-                asset: userPreferredCurrency,
-                read: false,
-              },
-            });
-            
-            finalStatus = "COMPLETED";
-            console.log(`✅ Payment completion recovered successfully!`);
-          }
-          } // Close the else block for deposit.userId check
+          // Does nothing if the webhook got there first
+          await creditDeposit(depositId, {
+            paymentStatus: nowPaymentsStatus.payment_status,
+          });
+          finalStatus = "COMPLETED";
         } else {
           // Just update the payment status if different
           if (nowPaymentsStatus.payment_status !== deposit.paymentStatus) {

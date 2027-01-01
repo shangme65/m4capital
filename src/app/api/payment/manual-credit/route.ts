@@ -88,43 +88,34 @@ export async function POST(request: NextRequest) {
 
     console.log("🔧 Crediting user:", deposit.User.email);
 
-    // Check if traderoom deposit
-    if (deposit.targetAsset === "TRADEROOM") {
-      const currentBalance = parseFloat(
-        (portfolio.traderoomBalance || 0).toString()
-      );
-      const newBalance = currentBalance + depositAmount;
-
-      await prisma.portfolio.update({
-        where: { id: portfolio.id },
-        data: {
-          traderoomBalance: newBalance,
-        },
+    const portfolioId = portfolio.id;
+    const credited = await prisma.$transaction(async (tx) => {
+      // Only the request that completes the deposit may credit it
+      const claimed = await tx.deposit.updateMany({
+        where: { id: deposit.id, status: { not: "COMPLETED" } },
+        data: { status: "COMPLETED" },
       });
+      if (claimed.count !== 1) return false;
 
-      console.log("✅ Traderoom credited:", newBalance);
-    } else {
-      const currentBalance = parseFloat(portfolio.balance.toString());
-      const newBalance = currentBalance + depositAmount;
-
-      await prisma.portfolio.update({
-        where: { id: portfolio.id },
-        data: {
-          balance: newBalance,
-          balanceCurrency: depositCurrency,
-        },
+      await tx.portfolio.update({
+        where: { id: portfolioId },
+        data:
+          deposit.targetAsset === "TRADEROOM"
+            ? { traderoomBalance: { increment: depositAmount } }
+            : {
+                balance: { increment: depositAmount },
+                balanceCurrency: depositCurrency,
+              },
       });
-
-      console.log("✅ Balance credited:", newBalance);
-    }
-
-    // Update deposit status
-    await prisma.deposit.update({
-      where: { id: deposit.id },
-      data: {
-        status: "COMPLETED",
-      },
+      return true;
     });
+
+    if (!credited) {
+      return NextResponse.json(
+        { error: "Deposit already completed" },
+        { status: 400 }
+      );
+    }
 
     // Create notification
     const { getCurrencySymbol } = require("@/lib/currencies");
