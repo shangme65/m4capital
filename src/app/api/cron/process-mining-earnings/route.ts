@@ -21,7 +21,7 @@ const DAILY_PROFIT_BTC: Record<string, number> = {
 /**
  * GET /api/cron/process-mining-earnings
  *
- * Runs hourly. For every ACTIVE mining contract it:
+ * Runs daily. For every ACTIVE mining contract it:
  *  1. Credits only after a full 24-hour earning window has elapsed.
  *  2. Creates a MiningEarning record.
  *  3. Increments totalEarned on the contract.

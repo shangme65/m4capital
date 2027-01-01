@@ -10,7 +10,7 @@
   "crons": [
     {
       "path": "/api/cron/process-mining-earnings",
-      "schedule": "0 * * * *"
+      "schedule": "0 0 * * *"
     }
   ]
 }
