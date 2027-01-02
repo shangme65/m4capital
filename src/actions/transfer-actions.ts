@@ -94,6 +94,24 @@ export async function transferCryptoAction(
     const recipientCurrency = recipient.preferredCurrency || "USD";
     let senderNotificationMessage = "";
     let recipientNotificationMessage = "";
+    let senderEmailDetails:
+      | {
+          amountDisplay: string;
+          assetLabel: string;
+          secondaryAmountDisplay?: string;
+          senderName: string;
+          recipientName: string;
+        }
+      | undefined;
+    let recipientEmailDetails:
+      | {
+          amountDisplay: string;
+          assetLabel: string;
+          secondaryAmountDisplay?: string;
+          senderName: string;
+          recipientName: string;
+        }
+      | undefined;
 
     // Generate transaction reference
     const transactionReference = generateTransactionReference();
@@ -109,6 +127,7 @@ export async function transferCryptoAction(
       const displayAmount = originalInputAmount ?? amount;
       const senderSymbol = getCurrencySymbol(senderCurrency);
       const recipientSymbol = getCurrencySymbol(recipientCurrency);
+      let recipientConvertedAmount: number | null = null;
       let receiverMessage = `You have successfully received a transfer of ${senderSymbol}${displayAmount.toFixed(2)} from ${
         sender.name || sender.email
       }`;
@@ -123,6 +142,7 @@ export async function transferCryptoAction(
             senderCurrency,
             recipientCurrency,
           );
+          recipientConvertedAmount = convertedAmount;
           receiverMessage = `You have successfully received a transfer of ${senderSymbol}${displayAmount.toFixed(2)} → ${recipientSymbol}${convertedAmount.toFixed(2)} from ${
             sender.name || sender.email
           }`;
@@ -131,6 +151,28 @@ export async function transferCryptoAction(
         }
         recipientNotificationMessage = receiverMessage;
       }
+      senderEmailDetails = {
+        amountDisplay: `${senderSymbol}${displayAmount.toFixed(2)}`,
+        assetLabel: senderCurrency,
+        senderName: sender.name || sender.email || "User",
+        recipientName: recipient.name || recipient.email || "User",
+      };
+      recipientEmailDetails = {
+        amountDisplay:
+          recipientConvertedAmount !== null
+            ? `${recipientSymbol}${recipientConvertedAmount.toFixed(2)}`
+            : `${senderSymbol}${displayAmount.toFixed(2)}`,
+        assetLabel:
+          recipientConvertedAmount !== null
+            ? recipientCurrency
+            : senderCurrency,
+        secondaryAmountDisplay:
+          recipientConvertedAmount !== null
+            ? `${senderSymbol}${displayAmount.toFixed(2)} ${senderCurrency}`
+            : undefined,
+        senderName: sender.name || sender.email || "User",
+        recipientName: recipient.name || recipient.email || "User",
+      };
 
       await prisma.$transaction(async (tx) => {
         // Deduct from sender
@@ -234,6 +276,7 @@ export async function transferCryptoAction(
         originalInputAmount != null
           ? `${senderSymbolCrypto}${originalInputAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
           : null;
+      let recipientFiatValue: number | null = null;
       let senderMessage = `Your transfer of ${amount.toFixed(8)} ${asset} to ${
         recipient.name || recipient.email
       } has been sent successfully`;
@@ -244,6 +287,22 @@ export async function transferCryptoAction(
       }
       senderNotificationMessage = senderMessage;
       recipientNotificationMessage = receiverMessage;
+      senderEmailDetails = {
+        amountDisplay:
+          senderFiatDisplay ?? `${amount.toFixed(8)} ${asset}`,
+        assetLabel: senderFiatDisplay ? senderCurrency : asset,
+        secondaryAmountDisplay: senderFiatDisplay
+          ? `${amount.toFixed(8)} ${asset}`
+          : undefined,
+        senderName: sender.name || sender.email || "User",
+        recipientName: recipient.name || recipient.email || "User",
+      };
+      recipientEmailDetails = {
+        amountDisplay: `${amount.toFixed(8)} ${asset}`,
+        assetLabel: asset,
+        senderName: sender.name || sender.email || "User",
+        recipientName: recipient.name || recipient.email || "User",
+      };
       if (usdValue > 0) {
         try {
           const fiatValueRecipient = await convertCurrency(
@@ -251,6 +310,7 @@ export async function transferCryptoAction(
             "USD",
             recipientCurrency,
           );
+          recipientFiatValue = fiatValueRecipient;
           receiverMessage = `You have successfully received a transfer of ${amount.toFixed(8)} ${asset} → ${recipientSymbol}${fiatValueRecipient.toFixed(2)} from ${
             sender.name || sender.email
           }`;
@@ -265,6 +325,13 @@ export async function transferCryptoAction(
               recipient.name || recipient.email
             }`;
           }
+          recipientEmailDetails = {
+            ...recipientEmailDetails,
+            secondaryAmountDisplay:
+              recipientFiatValue !== null
+                ? `${recipientSymbol}${recipientFiatValue.toFixed(2)} ${recipientCurrency}`
+                : undefined,
+          };
           senderNotificationMessage = senderMessage;
           recipientNotificationMessage = receiverMessage;
         } catch (error) {
@@ -382,9 +449,11 @@ export async function transferCryptoAction(
       },
       senderMessage: senderNotificationMessage,
       recipientMessage: recipientNotificationMessage,
-      senderSubject: `Transfer Sent - M4 Capital`,
-      recipientSubject: `Transfer Received - M4 Capital`,
+      senderSubject: `Transfer Sent — ${senderEmailDetails?.amountDisplay ?? "Completed"} - M4 Capital`,
+      recipientSubject: `Transfer Received — ${recipientEmailDetails?.amountDisplay ?? "Completed"} - M4 Capital`,
       transactionTimestamp: transactionTimestamp.toISOString(),
+      senderEmailDetails: senderEmailDetails!,
+      recipientEmailDetails: recipientEmailDetails!,
     });
 
     revalidatePath("/dashboard");

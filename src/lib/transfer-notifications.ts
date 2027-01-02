@@ -1,5 +1,11 @@
 import { sendEmail } from "@/lib/email";
 import { sendWebPushToUser } from "@/lib/push-notifications";
+import {
+  emailButton,
+  emailCard,
+  emailHero,
+  emailTemplate,
+} from "@/lib/email-templates";
 
 interface TransferNotificationUser {
   id: string;
@@ -16,6 +22,16 @@ interface TransferNotificationOptions {
   senderSubject: string;
   recipientSubject: string;
   transactionTimestamp: string;
+  senderEmailDetails: TransferEmailDetails;
+  recipientEmailDetails: TransferEmailDetails;
+}
+
+interface TransferEmailDetails {
+  amountDisplay: string;
+  assetLabel: string;
+  secondaryAmountDisplay?: string;
+  senderName: string;
+  recipientName: string;
 }
 
 function escapeHtml(value: string): string {
@@ -27,14 +43,69 @@ function escapeHtml(value: string): string {
     .replaceAll("'", "&#039;");
 }
 
-function emailHtml(message: string, title: string): string {
+function detailRow(label: string, value: string): string {
   return `
-    <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#111827">
-      <h2 style="color:#7c3aed">${escapeHtml(title)}</h2>
-      <p>${escapeHtml(message)}</p>
-      <p style="color:#6b7280;font-size:12px">This is an automated M4 Capital transfer notification.</p>
-    </div>
+    <tr>
+      <td style="padding: 9px 0; color: #94a3b8; font-size: 13px;">${escapeHtml(label)}</td>
+      <td align="right" style="padding: 9px 0; color: #f8fafc; font-size: 13px; font-weight: 600;">${escapeHtml(value)}</td>
+    </tr>
   `;
+}
+
+function transferEmailHtml(
+  direction: "sent" | "received",
+  details: TransferEmailDetails,
+  transactionTimestamp: string,
+): string {
+  const isReceived = direction === "received";
+  const timestamp = new Date(transactionTimestamp).toLocaleString("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+  const counterparty = isReceived
+    ? details.senderName
+    : details.recipientName;
+  const counterpartyLabel = isReceived ? "From" : "To";
+  const amountCard = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 14px 0;">
+      <tr>
+        <td align="center" style="padding: 22px 16px; background: linear-gradient(135deg, rgba(99,102,241,.16), rgba(139,92,246,.12)); border: 1px solid rgba(139,92,246,.35); border-radius: 14px;">
+          <p style="margin: 0 0 6px; color: #94a3b8; font-size: 12px; text-transform: uppercase; letter-spacing: 1px;">${isReceived ? "Amount Received" : "Amount Sent"}</p>
+          <p style="margin: 0; color: #ffffff; font-size: 26px; line-height: 1.2; font-weight: 800;">${escapeHtml(details.amountDisplay)}</p>
+          ${
+            details.secondaryAmountDisplay
+              ? `<p style="margin: 8px 0 0; color: #c4b5fd; font-size: 13px;">${escapeHtml(details.secondaryAmountDisplay)}</p>`
+              : ""
+          }
+        </td>
+      </tr>
+    </table>
+  `;
+  const detailCard = emailCard(`
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+      ${detailRow(counterpartyLabel, counterparty)}
+      ${detailRow("Asset", details.assetLabel)}
+      ${detailRow("Status", "Completed")}
+      ${detailRow("Transaction Time", timestamp)}
+    </table>
+  `);
+
+  return emailTemplate(`
+    ${emailHero(
+      isReceived ? "📥" : "📤",
+      isReceived ? "Transfer Received" : "Transfer Sent",
+      isReceived
+        ? `You received a transfer from ${escapeHtml(details.senderName)}`
+        : `Your transfer to ${escapeHtml(details.recipientName)} was completed`,
+      "success",
+    )}
+    ${amountCard}
+    ${detailCard}
+    ${emailButton("View Dashboard", "https://www.m4capital.online/dashboard", true)}
+    <p style="margin: 16px 0 0; color: #94a3b8; font-size: 12px; line-height: 1.6;">
+      This is an automated M4 Capital transfer notification. If you did not expect this transaction, contact support immediately.
+    </p>
+  `);
 }
 
 export async function sendTransferNotifications({
@@ -45,6 +116,8 @@ export async function sendTransferNotifications({
   senderSubject,
   recipientSubject,
   transactionTimestamp,
+  senderEmailDetails,
+  recipientEmailDetails,
 }: TransferNotificationOptions): Promise<void> {
   const senderName = sender.name || sender.email || "User";
   const recipientName = recipient.name || recipient.email || "User";
@@ -57,8 +130,12 @@ export async function sendTransferNotifications({
       promise: sendEmail({
         to: sender.email,
         subject: senderSubject,
-        html: emailHtml(senderMessage, "Transfer Sent"),
-        text: `${senderMessage}\n\nTransaction time: ${new Date(transactionTimestamp).toLocaleString()}`,
+        html: transferEmailHtml(
+          "sent",
+          senderEmailDetails,
+          transactionTimestamp,
+        ),
+        text: `${senderMessage}\n\nAmount: ${senderEmailDetails.amountDisplay}\nTo: ${senderEmailDetails.recipientName}\nStatus: Completed\nTransaction time: ${new Date(transactionTimestamp).toLocaleString()}`,
       }),
     });
   }
@@ -69,8 +146,12 @@ export async function sendTransferNotifications({
       promise: sendEmail({
         to: recipient.email,
         subject: recipientSubject,
-        html: emailHtml(recipientMessage, "Transfer Received"),
-        text: `${recipientMessage}\n\nTransaction time: ${new Date(transactionTimestamp).toLocaleString()}`,
+        html: transferEmailHtml(
+          "received",
+          recipientEmailDetails,
+          transactionTimestamp,
+        ),
+        text: `${recipientMessage}\n\nAmount: ${recipientEmailDetails.amountDisplay}\nFrom: ${recipientEmailDetails.senderName}\nStatus: Completed\nTransaction time: ${new Date(transactionTimestamp).toLocaleString()}`,
       }),
     });
   }
