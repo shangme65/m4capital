@@ -1300,19 +1300,24 @@ function getPlanDailyProfit(
   plan: (typeof MINING_PLANS_UI)[0],
   networkStats: BitcoinNetworkStats | null,
 ) {
-  if (process.env.NODE_ENV !== "development") {
-    return "Real pool API required";
-  }
   if (!networkStats) return "Network data unavailable";
   const hashrate = parseFloat(plan.hashrate);
   const hashrateTHs = plan.hashrate.includes("PH")
     ? hashrate * 1000
     : hashrate;
-  return `${calculateEstimatedMiningProfit(
+  const estimatedBtc = calculateEstimatedMiningProfit(
     hashrateTHs,
     1,
     networkStats,
-  ).toFixed(8)} BTC`;
+  );
+  const estimatedUsd = estimatedBtc * networkStats.btcUsd;
+  return `${estimatedBtc.toFixed(8)} BTC (~$${estimatedUsd.toLocaleString(
+    "en-US",
+    {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    },
+  )})`;
 }
 
 const PURCHASE_CRYPTOS = [
