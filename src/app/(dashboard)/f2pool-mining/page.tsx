@@ -1243,7 +1243,7 @@ const MINING_PLANS_UI = [
   {
     id: "starter",
     name: "Starter",
-    hashrate: "50 TH/s",
+    hashrate: "83.586 PH/s",
     price: 14999,
     duration: 30,
     popular: false,
@@ -1252,7 +1252,7 @@ const MINING_PLANS_UI = [
   {
     id: "basic",
     name: "Basic",
-    hashrate: "150 TH/s",
+    hashrate: "91.932 PH/s",
     price: 29999,
     duration: 60,
     popular: false,
@@ -1261,7 +1261,7 @@ const MINING_PLANS_UI = [
   {
     id: "standard",
     name: "Standard",
-    hashrate: "500 TH/s",
+    hashrate: "101.123 PH/s",
     price: 49999,
     duration: 90,
     popular: false,
@@ -1270,7 +1270,7 @@ const MINING_PLANS_UI = [
   {
     id: "professional",
     name: "Professional",
-    hashrate: "1.5 PH/s",
+    hashrate: "111.246 PH/s",
     price: 99999,
     duration: 120,
     popular: true,
@@ -1279,7 +1279,7 @@ const MINING_PLANS_UI = [
   {
     id: "advanced",
     name: "Advanced",
-    hashrate: "5 PH/s",
+    hashrate: "122.366 PH/s",
     price: 199999,
     duration: 180,
     popular: false,
@@ -1288,7 +1288,7 @@ const MINING_PLANS_UI = [
   {
     id: "enterprise",
     name: "Enterprise",
-    hashrate: "15 PH/s",
+    hashrate: "171.312 PH/s",
     price: 499999,
     duration: 365,
     popular: false,

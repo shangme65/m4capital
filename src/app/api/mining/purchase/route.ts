@@ -25,8 +25,8 @@ export const MINING_PLANS: Record<
 > = {
   starter: {
     name: "Starter",
-    hashrate: "50 TH/s",
-    hashrateValue: 50,
+    hashrate: "83.586 PH/s",
+    hashrateValue: 83586.018,
     hashrateUnit: "TH/s",
     price: 14999,
     duration: 30,
@@ -36,8 +36,8 @@ export const MINING_PLANS: Record<
   },
   basic: {
     name: "Basic",
-    hashrate: "150 TH/s",
-    hashrateValue: 150,
+    hashrate: "91.932 PH/s",
+    hashrateValue: 91931.614,
     hashrateUnit: "TH/s",
     price: 29999,
     duration: 60,
@@ -47,8 +47,8 @@ export const MINING_PLANS: Record<
   },
   standard: {
     name: "Standard",
-    hashrate: "500 TH/s",
-    hashrateValue: 500,
+    hashrate: "101.123 PH/s",
+    hashrateValue: 101122.608,
     hashrateUnit: "TH/s",
     price: 49999,
     duration: 90,
@@ -58,8 +58,8 @@ export const MINING_PLANS: Record<
   },
   professional: {
     name: "Professional",
-    hashrate: "1.5 PH/s",
-    hashrateValue: 1500,
+    hashrate: "111.246 PH/s",
+    hashrateValue: 111245.707,
     hashrateUnit: "TH/s",
     price: 99999,
     duration: 120,
@@ -70,8 +70,8 @@ export const MINING_PLANS: Record<
   },
   advanced: {
     name: "Advanced",
-    hashrate: "5 PH/s",
-    hashrateValue: 5000,
+    hashrate: "122.366 PH/s",
+    hashrateValue: 122365.942,
     hashrateUnit: "TH/s",
     price: 199999,
     duration: 180,
@@ -81,8 +81,8 @@ export const MINING_PLANS: Record<
   },
   enterprise: {
     name: "Enterprise",
-    hashrate: "15 PH/s",
-    hashrateValue: 15000,
+    hashrate: "171.312 PH/s",
+    hashrateValue: 171312.319,
     hashrateUnit: "TH/s",
     price: 499999,
     duration: 365,
