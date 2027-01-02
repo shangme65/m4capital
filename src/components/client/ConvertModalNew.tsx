@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useNotifications } from "@/contexts/NotificationContext";
 import { useCurrency } from "@/contexts/CurrencyContext";
 import { useTheme } from "@/contexts/ThemeContext";
-import { usePortfolio } from "@/lib/usePortfolio";
+import { usePortfolioContext } from "@/contexts/PortfolioContext";
 import { CryptoIcon } from "@/components/icons/CryptoIcon";
 import { useCryptoPrices } from "@/components/client/CryptoMarketProvider";
 import { CURRENCIES } from "@/lib/currencies";
@@ -131,7 +131,7 @@ export default function ConvertModalNew({
   // useOptimistic for instant UI feedback on balances
   const [optimisticFromBalance, setOptimisticFromBalance] = useOptimistic(0);
 
-  const { portfolio, refetch } = usePortfolio();
+  const { portfolio, refetch } = usePortfolioContext();
   const { formatAmount, preferredCurrency, convertAmount } = useCurrency();
   const { addTransaction, addNotification, refetchTransactions } =
     useNotifications();
@@ -210,13 +210,6 @@ export default function ConvertModalNew({
     // Redirect to dashboard to show updated balance and transaction history
     window.location.href = "/dashboard";
   };
-
-  // Refetch portfolio when modal opens to get latest balance
-  useEffect(() => {
-    if (isOpen) {
-      refetch();
-    }
-  }, [isOpen, refetch]);
 
   // Prevent body scroll when modal is open
   useEffect(() => {

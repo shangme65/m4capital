@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useNotifications } from "@/contexts/NotificationContext";
 import { useCurrency } from "@/contexts/CurrencyContext";
 import { useTheme } from "@/contexts/ThemeContext";
-import { usePortfolio } from "@/lib/usePortfolio";
+import { usePortfolioContext } from "@/contexts/PortfolioContext";
 import { CryptoIcon } from "@/components/icons/CryptoIcon";
 import { CURRENCIES } from "@/lib/currencies";
 import { sellCryptoAction } from "@/actions/crypto-actions";
@@ -70,7 +70,7 @@ export default function SellModal({ isOpen, onClose }: SellModalProps) {
   const [isPending, startTransition] = useTransition();
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
-  const { portfolio, refetch } = usePortfolio();
+  const { portfolio, refetch } = usePortfolioContext();
   const { preferredCurrency, convertAmount, formatAmount } = useCurrency();
   const { addTransaction } = useNotifications();
   const { resolvedTheme } = useTheme();
@@ -134,13 +134,6 @@ export default function SellModal({ isOpen, onClose }: SellModalProps) {
       onClose();
     }
   };
-
-  // Refetch portfolio when modal opens to get latest balance
-  useEffect(() => {
-    if (isOpen) {
-      refetch();
-    }
-  }, [isOpen, refetch]);
 
   // Prevent body scroll when modal is open
   useEffect(() => {

@@ -7,7 +7,7 @@ import Image from "next/image";
 import { useNotifications } from "@/contexts/NotificationContext";
 import { useCurrency } from "@/contexts/CurrencyContext";
 import { useTheme } from "@/contexts/ThemeContext";
-import { usePortfolio } from "@/lib/usePortfolio";
+import { usePortfolioContext } from "@/contexts/PortfolioContext";
 import { CryptoIcon } from "@/components/icons/CryptoIcon";
 import { getCurrencyFlagUrl } from "@/lib/currency-flags";
 import { useCryptoPrices } from "@/components/client/CryptoMarketProvider";
@@ -96,7 +96,7 @@ export default function TransferModalNew({
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
 
-  const { portfolio, refetch } = usePortfolio();
+  const { portfolio, refetch } = usePortfolioContext();
   const { preferredCurrency, convertAmount, formatAmount, exchangeRates } =
     useCurrency();
   const { addTransaction, addNotification } = useNotifications();
@@ -195,13 +195,6 @@ export default function TransferModalNew({
       onClose();
     }
   };
-
-  // Refetch portfolio when modal opens to get latest balance
-  useEffect(() => {
-    if (isOpen) {
-      refetch();
-    }
-  }, [isOpen, refetch]);
 
   // Prevent body scroll when modal is open
   useEffect(() => {

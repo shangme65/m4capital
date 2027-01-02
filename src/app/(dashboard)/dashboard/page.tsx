@@ -13,7 +13,7 @@ import {
   CryptoMarketProvider,
   useCryptoPrices,
 } from "@/components/client/CryptoMarketProvider";
-import { usePortfolio } from "@/lib/usePortfolio";
+import { usePortfolioContext } from "@/contexts/PortfolioContext";
 import TransactionDetailsModal from "@/components/client/TransactionDetailsModal";
 import AssetDetailsModal from "@/components/client/AssetDetailsModal";
 import AddCryptoModal from "@/components/client/AddCryptoModal";
@@ -59,7 +59,7 @@ function DashboardContent() {
     isLoading: portfolioLoading,
     error: portfolioError,
     refetch,
-  } = usePortfolio("all");
+  } = usePortfolioContext();
 
   // Optimistic updates state - tracks local changes before server confirmation
   const [optimisticAssets, setOptimisticAssets] = useState<{

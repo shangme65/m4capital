@@ -16,6 +16,7 @@ import PushNotificationProvider from "@/components/client/PushNotificationProvid
 import EmergencyUiReset from "@/components/client/EmergencyUiReset";
 import LogoPreloader from "@/components/client/LogoPreloader";
 import UserHeartbeat from "@/components/client/UserHeartbeat";
+import { PortfolioProvider } from "@/contexts/PortfolioContext";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
@@ -34,42 +35,44 @@ export default async function DashboardLayout({
   // }
 
   return (
-    <SidebarProvider>
-      <ModalProvider>
-        <NotificationProvider>
-          <ToastProvider>
-            <CurrencyProvider>
-              <TutorialProvider>
-                <MarketDataProvider autoConnect={false} enableNews={false}>
-                  <CryptoMarketProvider autoStart={true}>
-                    <PushNotificationProvider>
-                      <RoleChangeMonitor />
-                      <NotificationPermissionPrompt />
-                      <TutorialOverlay />
-                      <EmergencyUiReset />
-                      <LogoPreloader />
-                      <UserHeartbeat />
-                      <div className="flex m4-viewport-shell relative bg-gray-100 dark:bg-gray-900 transition-colors duration-300">
-                        <Sidebar />
-                        <div className="flex-1 flex flex-col overflow-hidden">
-                          <DashboardHeaderWrapper />
-                          <main className="flex-1 overflow-x-hidden overflow-y-auto p-2 sm:p-4 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] bg-gray-100 dark:bg-gray-900 transition-colors duration-300">
-                            <DashboardModalWrapper>
-                              {children}
-                            </DashboardModalWrapper>
-                          </main>
+    <PortfolioProvider>
+      <SidebarProvider>
+        <ModalProvider>
+          <NotificationProvider>
+            <ToastProvider>
+              <CurrencyProvider>
+                <TutorialProvider>
+                  <MarketDataProvider autoConnect={false} enableNews={false}>
+                    <CryptoMarketProvider autoStart={true}>
+                      <PushNotificationProvider>
+                        <RoleChangeMonitor />
+                        <NotificationPermissionPrompt />
+                        <TutorialOverlay />
+                        <EmergencyUiReset />
+                        <LogoPreloader />
+                        <UserHeartbeat />
+                        <div className="flex m4-viewport-shell relative bg-gray-100 dark:bg-gray-900 transition-colors duration-300">
+                          <Sidebar />
+                          <div className="flex-1 flex flex-col overflow-hidden">
+                            <DashboardHeaderWrapper />
+                            <main className="flex-1 overflow-x-hidden overflow-y-auto p-2 sm:p-4 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] bg-gray-100 dark:bg-gray-900 transition-colors duration-300">
+                              <DashboardModalWrapper>
+                                {children}
+                              </DashboardModalWrapper>
+                            </main>
+                          </div>
                         </div>
-                      </div>
-                      {/* Parallel route for intercepted modals */}
-                      {modal}
-                    </PushNotificationProvider>
-                  </CryptoMarketProvider>
-                </MarketDataProvider>
-              </TutorialProvider>
-            </CurrencyProvider>
-          </ToastProvider>
-        </NotificationProvider>
-      </ModalProvider>
-    </SidebarProvider>
+                        {/* Parallel route for intercepted modals */}
+                        {modal}
+                      </PushNotificationProvider>
+                    </CryptoMarketProvider>
+                  </MarketDataProvider>
+                </TutorialProvider>
+              </CurrencyProvider>
+            </ToastProvider>
+          </NotificationProvider>
+        </ModalProvider>
+      </SidebarProvider>
+    </PortfolioProvider>
   );
 }
