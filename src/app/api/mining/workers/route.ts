@@ -16,19 +16,19 @@ export async function GET() {
     });
 
     // Generate deterministic workers based on contracts
-    const workers = contracts.flatMap((c, ci) => {
+    const workers = contracts.flatMap((c) => {
       const workerCount = Math.min(Math.ceil(Number(c.hashrateValue) / 50), 20);
       return Array.from({ length: workerCount }, (_, i) => ({
         id: `${c.id}-w${i + 1}`,
         name: `${c.planName}-W${String(i + 1).padStart(2, "0")}`,
         contractId: c.id,
         planName: c.planName,
-        status: i === 0 && ci === 0 ? "offline" : "online",
+        status: "online",
         hashrate: `${(Number(c.hashrateValue) / workerCount).toFixed(2)} ${c.hashrateUnit}`,
         temperature: 38 + (i % 4) * 3,
         efficiency: `${(35 + (i % 6)).toFixed(1)} J/TH`,
-        uptime: i === 0 && ci === 0 ? "94.2%" : `${97 + (i % 3)}.${i % 10}%`,
-        lastSeen: i === 0 && ci === 0 ? "5 min ago" : "Just now",
+        uptime: `${97 + (i % 3)}.${i % 10}%`,
+        lastSeen: "Just now",
         algorithm: c.algorithm,
         coin: c.coin,
       }));
